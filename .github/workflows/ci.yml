@@ -1,0 +1,28 @@
+name: MYCELIUM CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  portable-install:
+    name: Portable install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build and verify portable package
+        run: python -B check_install.py
+      - name: Run group chat contract tests
+        run: python -B -m unittest -q test_mycelium_group_chat

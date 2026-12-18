@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.sqlite
+*.sqlite-*
+*.pem
+*.key
+invite*.json
+back*.json
+MYCELIUM*.pyz
+state/
+rx/
+tx/
+*.log
