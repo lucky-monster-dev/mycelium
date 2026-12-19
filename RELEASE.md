@@ -40,8 +40,13 @@ Desktop UI gate, and offline mailbox delivery remain separate acceptance work.
 - The terminal group transaction rechecks trusted clock and TTL; expired or
   blocked runs reread status before returning, so a stale answer is not
   exposed. Root/public source and regression tests are byte-identical.
-- Desktop group acceptance remains a separate live gate because the UI tool was
-  unavailable in this run.
+- Desktop group live acceptance passed in Hermes session
+  `local-90719415bf16ff351aa56f7c25990a7c26a3a3f47d42613ff3251ac4f70740ba`.
+  The MCP server executed `discuss_group` and `group_status`; two rooms reached
+  `completed`, both rounds received two participant replies, and round two
+  received the round-one history. One Desktop turn opened two different topics;
+  this is a post-release orchestration UX issue, not a duplicate delivery of
+  one operation.
 
 ## Prepublish candidate 18 December 2026
 
