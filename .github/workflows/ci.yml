@@ -26,3 +26,5 @@ jobs:
         run: python -B check_install.py
       - name: Run group chat contract tests
         run: python -B -m unittest -q test_mycelium_group_chat
+      - name: Run mailbox and process contract tests
+        run: python -B -m unittest -q test_mycelium_mailbox_v2 test_mycelium_mailbox_cli test_mycelium_node test_mycelium_multiprocess
