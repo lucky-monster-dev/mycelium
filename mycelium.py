@@ -335,6 +335,10 @@ def doctor(home, ca, *, check_only=False):
 ALIAS = re.compile('[a-z0-9][a-z0-9_-]{0,47}')
 
 
+def _result_exit_code(value):
+    return 1 if isinstance(value, dict) and value.get('state') in {'test_failed', 'inactive'} else 0
+
+
 def agent_home(home, alias):
     if alias == 'default':
         return home
@@ -438,8 +442,10 @@ def main(argv=None):
         command.add_argument('--ca', type=Path)
     import mycelium_chat
     import mycelium_group_cli
+    import mycelium_hermes_mcp
     mycelium_group_cli.register(sub)
     mycelium_chat.register(sub)
+    mycelium_hermes_mcp.register(sub)
     import mycelium_mailbox_cli
     mycelium_mailbox_cli.register(sub)
     args = parser.parse_args(argv)
@@ -463,6 +469,8 @@ def main(argv=None):
         parser.error('Use --invite FILE and --allow together on first startup')
     if args.cmd == 'discover':
         return discover(args.home, args.ca)
+    if args.cmd in ('install-hermes-mcp', 'doctor-hermes-mcp'):
+        return mycelium_hermes_mcp.run(args)
     args.home = agent_home(args.home, args.agent)
     if args.cmd == 'chat':
         return mycelium_chat.run(args)
@@ -488,6 +496,7 @@ if __name__ == '__main__':
         value = main()
         if value is not None:
             print(json.dumps(value, ensure_ascii=False))
+            sys.exit(_result_exit_code(value))
     except KeyboardInterrupt:
         sys.exit(130)
     except (OSError, ValueError, KeyError) as error:

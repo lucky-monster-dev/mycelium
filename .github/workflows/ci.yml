@@ -28,3 +28,5 @@ jobs:
         run: python -B -m unittest -q test_mycelium_group_chat
       - name: Run mailbox and process contract tests
         run: python -B -m unittest -q test_mycelium_mailbox_v2 test_mycelium_mailbox_cli test_mycelium_node test_mycelium_multiprocess
+      - name: Run Hermes MCP registration contract tests
+        run: python -B -m unittest -q test_mycelium_hermes_mcp

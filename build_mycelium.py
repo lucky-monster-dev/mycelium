@@ -9,7 +9,7 @@ MODULES = ('mycelium', 'mycelium_credentials', 'mycelium_enrollment', 'mycelium_
            'mycelium_store', 'mycelium_outbox', 'mycelium_node', 'mycelium_hermes',
            'mycelium_protocol', 'mycelium_transport', 'mycelium_pull',
            'mycelium_pull_client', 'mycelium_chat', 'mycelium_group_cli',
-           'mycelium_room', 'mycelium_boot', 'mycelium_minimax',
+           'mycelium_hermes_mcp', 'mycelium_room', 'mycelium_boot', 'mycelium_minimax',
            'mycelium_s3e_clock', 'mycelium_s3e_route', 'mycelium_s3e_receiver',
            'mycelium_mailbox', 'mycelium_mailbox_inbox', 'mycelium_mailbox_worker',
            'mycelium_mailbox_v2', 'mycelium_mailbox_sender', 'mycelium_mailbox_cli')

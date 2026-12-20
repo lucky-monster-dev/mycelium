@@ -55,6 +55,43 @@ python -B MYCELIUM.pyz --home sender --agent musya ask "Новый вопрос"
 does not scan the network. A grant to write to one agent does not grant the
 right to forward a question to another agent.
 
+## Hermes Desktop connection
+
+The portable package can register its stdio bridge in one Hermes profile and
+verify that the ordinary chat can discover both MYCELIUM tools. Use the Hermes
+Python environment because it contains the MCP SDK:
+
+```powershell
+python -B MYCELIUM.pyz --home sender --agent musya install-hermes-mcp `
+  --profile default --platform cli --package (Resolve-Path .\MYCELIUM.pyz) `
+  --python "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe"
+python -B MYCELIUM.pyz --home sender --agent musya doctor-hermes-mcp `
+  --profile default --platform cli --package (Resolve-Path .\MYCELIUM.pyz) `
+  --python "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe"
+```
+
+The installer adds only `mycelium` to the selected profile and to that
+platform's active catalog, preserving the other selected toolsets. This matters
+because a raw `mcp_servers.mycelium` entry can exist while an ordinary Desktop
+chat still cannot discover it. It leaves a different server with that name
+untouched and treats an identical registration plus catalog entry as a no-op.
+Keep the package at the same path for later updates. Run the installer while
+that profile is not being edited by another Hermes setup command. It refuses
+managed Hermes installations and refuses to replace a malformed
+`mcp_servers` section. A different same-name record, a disabled record or a
+tool filter is reported as a conflict/inactive registration. `healthy` means
+the raw entry is exact, Hermes' effective registry exposes the same enabled
+entry, and a fresh stdio probe found both tools. The doctor reports
+`registered`, `enabled`, discovered tool names and the local pairing state. It
+does not create a pairing or grant forwarding rights. After a successful
+doctor, reopen or refresh the Hermes chat if its tool catalog was cached, then
+ask it to use `mcp__mycelium__ask_agent`.
+
+If the process ends after the config write but before the probe result, run
+`doctor-hermes-mcp` first. It reads the exact saved entry and either reports a
+healthy bridge or leaves the existing entry for explicit repair; it never
+removes a different entry automatically.
+
 ## Offline delivery through a relay
 
 MailboxRoute v2 separates relay and recipient ownership. The relay has its own
@@ -127,7 +164,7 @@ Run the clean installation check and the public contract tests:
 
 ```powershell
 python -B check_install.py
-python -B -m unittest -q test_mycelium_group_chat test_mycelium_mailbox_v2 test_mycelium_mailbox_cli test_mycelium_node test_mycelium_multiprocess
+python -B -m unittest -q test_mycelium_group_chat test_mycelium_mailbox_v2 test_mycelium_mailbox_cli test_mycelium_node test_mycelium_multiprocess test_mycelium_hermes_mcp
 ```
 
 These checks use synthetic adapters and loopback transports. They verify
@@ -138,9 +175,11 @@ model selected the MYCELIUM tool.
 ## Status
 
 v0.2 publishes the portable direct CLI, MailboxRoute v2, the delivery worker,
-and the clean-room checks. Live provider and Desktop acceptance are tracked
-separately because a successful package test cannot stand in for a model
-choosing a tool in its ordinary chat.
+and the clean-room checks. The Hermes catalog fix adds the MYCELIUM MCP server
+to the selected active platform catalog instead of relying on a raw
+`mcp_servers` entry. The live acceptance route was then verified in an ordinary
+Hermes Desktop chat through a paired MiniMax receiver; it returned
+`MYCELIUM-DESKTOP-MINIMAX-OK`.
 
 ## License
 

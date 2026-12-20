@@ -33,25 +33,26 @@ This release contains the portable direct agent network and MailboxRoute v2.
 
 ## External boundaries
 
-Live Desktop/MiniMax acceptance remains a separate boundary. A clean package
-test cannot prove that a particular ordinary Desktop chat selected the
-MYCELIUM tool or that the provider runtime executed a received message.
-The latest ordinary Desktop attempt reported that MYCELIUM was not available
-in the active tool catalog, so no VPS MiniMax marker was received.
+The live Desktop/MiniMax boundary is accepted. After the Hermes active-catalog
+fix, a new ordinary Hermes Desktop chat selected MYCELIUM through the paired
+bridge and returned the exact marker `MYCELIUM-DESKTOP-MINIMAX-OK` from MiniMax.
+The route used one confirmed MYCELIUM call. This evidence covers tool discovery,
+pairing, network delivery and provider execution for the tested profile.
 
 The release also does not claim that a mailbox receipt means consultation
 execution. It means the opaque envelope reached the recipient inbox. A later
 worker or agent policy decides whether and how to process it.
 
-## Publication
+## Patch publication
 
-Before creating the GitHub release:
+The GitHub repository already contains the v0.2 release. The remaining patch
+publication carries the Hermes active-catalog fix and its contract test:
 
 1. Run `python -B check_install.py` and the public contract tests.
 2. Review the staged tree for credentials, invitations, certificates, journals,
    local paths and private harnesses.
-3. Build `MYCELIUM-v0.2-portable.pyz` and record its SHA-256.
-4. Create the v0.2 commit and tag, wait for both GitHub Actions jobs, and
-   attach the package and checksum file to the release.
+3. Build `MYCELIUM-v0.2.1-portable.pyz` and record its SHA-256.
+4. Create the patch commit and tag, wait for both GitHub Actions jobs, and
+   attach the package and checksum file to the patch release.
 
 Copyright 2026 VibeForge. Apache-2.0.
