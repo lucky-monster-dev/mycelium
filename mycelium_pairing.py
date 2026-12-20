@@ -58,10 +58,15 @@ def validate_endpoint(endpoint):
     return parts
 
 
+MAILBOX_ROLES = {'mailbox.write', 'mailbox.read'}
+
+
 def _capabilities(values):
     if (not isinstance(values, (list, tuple, set, frozenset)) or not values
-            or any(not isinstance(value, str) or value not in CAPABILITIES for value in values)):
+            or any(not isinstance(value, str) or value not in CAPABILITIES | MAILBOX_ROLES for value in values)):
         raise ValueError('Invalid pairing capability')
+    if MAILBOX_ROLES.intersection(values) and (len(set(values)) != 2 or 'status.read' not in values):
+        raise ValueError('Use one dedicated mailbox role with status.read')
     return tuple(sorted(set(values)))
 
 

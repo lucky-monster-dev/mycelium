@@ -1,58 +1,57 @@
-# MYCELIUM v0.1 release checklist
+# MYCELIUM v0.2 release checklist
 
-This directory is the clean release candidate for the direct pairing CLI.
+This release contains the portable direct agent network and MailboxRoute v2.
 
-## Verified locally
+## Included
 
-- `python -B check_install.py` passes on Windows.
-- The clean installer test builds the package from the allowlisted modules.
-- The installer test compares every packaged module byte for byte with the
-  source module, so a different Python version may change only ZIP compression.
-- The loopback test accepts and reads one correlated receipt.
-- Rebuilding and replacing the executable preserves the journal byte for byte.
-- Removing the executable leaves the journal and marker in place.
-- `.gitignore` excludes invitations, certificates, journals, logs, bytecode, and local packages.
+- Direct HTTPS pairing with durable operation IDs, receipts and recovery.
+- Separate agent identities, capabilities, revoke and discovery/doctor CLI.
+- MailboxRoute v2 with distinct relay and recipient journals.
+- Immutable route descriptors, separate mailbox write/read/ack credentials,
+  opaque ciphertext and bounded TTL.
+- Poll/ACK recovery, durable inbox deduplication and process-boundary recovery.
+- Public clean-install and contract checks for Windows and Ubuntu.
 
-## Before publication
+## Verified before publication
 
-- Include the Apache License, Version 2.0 (LICENSE) alongside the portable executable in each release. Retain the copyright notice: Copyright 2026 VibeForge.
-- Run `check_install.py` on Linux and Windows in GitHub Actions.
-- Review the staged tree and history for private paths, credentials, invitations, certificates, and test journals.
-- Create the GitHub repository and publish the reviewed tree.
-- Build a release asset and attach its SHA-256 checksum.
+- Source/artifact parity from the strict 27-module allowlist.
+- `check_install.py` from a clean temporary install directory.
+- Project source suite recorded on 19 December 2026: 413 passed, 3 skipped;
+  the public checkout independently reproduces the contract suite below.
+- Public mailbox/node/process contract suite: 61 tests, 1 expected skip.
+- Process-boundary persistence: after Put, fresh processes reopened the same
+  relay Journal, delivered the same envelope, completed ACK and left the next
+  poll empty.
+- The public regression test exercises durable Journal recovery directly; it
+  does not claim a restart of a running HTTP relay service and does not replace
+  the live HTTPS/Tailscale transport gate.
+- Project transport gate recorded on 19 December 2026: Windows ↔ VPS opaque
+  payload over Tailscale with separate relay and recipient journals,
+  dropped-response resume, deduplication and revoke.
+- Fresh independent read-only review: approve with notes; no actionable code
+  defects remained after the malformed-envelope fix and process-boundary test.
 
-The GitHub repository must describe this v0.1 asset as direct pairing with
-preview network, MiniMax, chat, and group commands. The public commands and
-clean-room package checks are present; Desktop group acceptance, the ordinary
-Desktop UI gate, and offline mailbox delivery remain separate acceptance work.
+## External boundaries
 
-## Current candidate evidence
+Live Desktop/MiniMax acceptance remains a separate boundary. A clean package
+test cannot prove that a particular ordinary Desktop chat selected the
+MYCELIUM tool or that the provider runtime executed a received message.
+The latest ordinary Desktop attempt reported that MYCELIUM was not available
+in the active tool catalog, so no VPS MiniMax marker was received.
 
-- Final portable candidate hash is recorded in the prepublish manifest beside
-  this checklist after the last source change.
-- Full Hermes suite after the terminal clock/TTL and stop-state fixes: 370
-  tests, 23 expected skips.
-- Windows Python 3.11 and Ubuntu WSL clean-room `check_install.py`: PASS.
-- The Windows and Ubuntu builds matched byte for byte. The Windows HTTPS loopback check repeated the first question and retrieved the same receipt with one simulated provider call. After revocation, doctor reported access_denied.
-- Independent final rereview after the terminal clock/TTL and stop-state fixes:
-  no findings.
-- Two text-only agents using the same model completed two rounds over HTTPS loopback with the packaged group CLI. Replaying the run created no new consultations. This check used a test adapter, not Desktop.
-- The terminal group transaction rechecks trusted clock and TTL; expired or
-  blocked runs reread status before returning, so a stale answer is not
-  exposed. Root/public source and regression tests are byte-identical.
-- Desktop group live acceptance passed in Hermes session
-  `local-90719415bf16ff351aa56f7c25990a7c26a3a3f47d42613ff3251ac4f70740ba`.
-  The MCP server executed `discuss_group` and `group_status`; two rooms reached
-  `completed`, both rounds received two participant replies, and round two
-  received the round-one history. One Desktop turn opened two different topics;
-  this is a post-release orchestration UX issue, not a duplicate delivery of
-  one operation.
+The release also does not claim that a mailbox receipt means consultation
+execution. It means the opaque envelope reached the recipient inbox. A later
+worker or agent policy decides whether and how to process it.
 
-## Prepublish candidate 18 December 2026
+## Publication
 
-- Portable package: `MYCELIUM-v0.1-prepublish.pyz`
-- Portable package SHA-256: `80be9a46bc778109300989aeec760b9bf2daf719e759cc2db6ee660ab1d464ac`
-- Source/public room and group files are parity-checked; full Hermes suite: 370 tests, 23 expected skips.
-- Windows Python 3.11 and Ubuntu WSL clean-room checks: PASS.
-- Final independent rereview of terminal TTL/clock fencing and stop-state race: no findings.
-- Desktop group acceptance is still a separate live gate; it was not claimed in this candidate.
+Before creating the GitHub release:
+
+1. Run `python -B check_install.py` and the public contract tests.
+2. Review the staged tree for credentials, invitations, certificates, journals,
+   local paths and private harnesses.
+3. Build `MYCELIUM-v0.2-portable.pyz` and record its SHA-256.
+4. Create the v0.2 commit and tag, wait for both GitHub Actions jobs, and
+   attach the package and checksum file to the release.
+
+Copyright 2026 VibeForge. Apache-2.0.

@@ -1,13 +1,17 @@
+import base64
+import binascii
 import hmac
 import json
 import re
 import socket
+import sqlite3
 import threading
 import time
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from uuid import UUID
 
+from mycelium_store import Journal
 from mycelium_protocol import A2A_VERSION, MAX_ENVELOPE_BYTES, MAX_TEXT_BYTES, PROFILE, RpcError, parse_envelope, valid_id
 
 
@@ -38,7 +42,8 @@ class EchoAdapter:
 
 class MyceliumNode:
     def __init__(self, journal, tokens, adapter, *, profile='node/default', clock=None,
-                 pairing=None, pull_store=None):
+                 pairing=None, pull_store=None, mailbox_store=None, mailbox_v2_relay=None,
+                 relay_only=False):
         if pairing is not None:
             if tokens or pairing.journal is not journal:
                 raise ValueError('Pairing requires its own journal and no static tokens')
@@ -59,6 +64,28 @@ class MyceliumNode:
         if pull_store and (not pairing or pull_store.journal is not journal):
             raise ValueError('Pull requires the same pairing journal')
         self.pull_store = pull_store
+        if mailbox_store is not None and mailbox_store.journal is not journal:
+            raise ValueError('Mailbox requires the same receiver journal')
+        self.mailbox_store = mailbox_store
+        if mailbox_v2_relay is not None and mailbox_v2_relay.journal is not journal:
+            raise ValueError('MailboxRoute v2 requires the same relay journal')
+        self.mailbox_v2_relay = mailbox_v2_relay
+        if mailbox_v2_relay is not None and (not relay_only or pairing is None):
+            raise ValueError('MailboxRoute v2 requires a dedicated paired relay')
+        if relay_only and mailbox_v2_relay is None:
+            raise ValueError('Relay-only node requires MailboxRoute v2')
+        if relay_only and adapter is not None:
+            raise ValueError('Relay-only node cannot have a native adapter')
+        if relay_only and (pull_store is not None or mailbox_store is not None):
+            raise ValueError('Relay-only node cannot expose task or legacy mailbox transports')
+        if not relay_only and type(journal) is Journal:
+            with journal.transaction() as db:
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='mailbox_v2_bindings'").fetchone():
+                    raise ValueError('Relay journal cannot host a native receiver')
+                # Preserve the exact DDL required by delegation workers.
+                if db.execute('PRAGMA application_id').fetchone()[0] == 0:
+                    db.execute('PRAGMA application_id=0x4D59434E')
+        self.relay_only = relay_only
         self.profile = profile
         self.clock = clock or time.time
         self.stop_event = threading.Event()
@@ -100,6 +127,16 @@ class MyceliumNode:
         return result
 
     def rpc(self, peer, method, params):
+        if method in ('MailboxPutV2', 'MailboxPollV2', 'MailboxAckV2'):
+            if self.mailbox_v2_relay is None:
+                raise RpcError(-32601, 'MailboxRoute v2 is not enabled')
+            return self._mailbox_v2_rpc(peer, method, params)
+        if method in ('MailboxPut', 'MailboxPoll', 'MailboxAck'):
+            if self.mailbox_store is None:
+                raise RpcError(-32601, 'Mailbox transport is not enabled')
+            return self._mailbox_rpc(peer, method, params)
+        if self.relay_only:
+            raise RpcError(-32601, 'Relay-only node does not expose native task methods')
         if method in ('Pull', 'Finish', 'PullStatus'):
             if self.pull_store is None:
                 raise RpcError(-32601, 'Pull transport is not enabled')
@@ -161,7 +198,86 @@ class MyceliumNode:
             raise RpcError(-32001, 'Task not found')
         return self._task(row)
 
+    def _mailbox_rpc(self, peer, method, params):
+        if not isinstance(params, dict):
+            raise RpcError(-32602, 'Invalid mailbox parameters')
+        try:
+            if method == 'MailboxPut':
+                required = {'recipient', 'operation_id', 'ciphertext', 'expires_at', 'envelope_version'}
+                if set(params) != required:
+                    raise RpcError(-32602, 'Invalid mailbox put parameters')
+                ciphertext = self._decode_mailbox_bytes(params['ciphertext'])
+                return self.mailbox_store.put(
+                    peer, params['recipient'], params['operation_id'], ciphertext,
+                    params['expires_at'], params['envelope_version'])
+            if method == 'MailboxPoll':
+                if set(params) != {'sender'}:
+                    raise RpcError(-32602, 'Invalid mailbox poll parameters')
+                result = self.mailbox_store.poll(params['sender'], peer)
+                return self._encode_mailbox_result(result)
+            required = {'sender', 'operation_id', 'delivery_receipt'}
+            optional = {'mailbox_id', 'envelope_digest'}
+            if method == 'MailboxAck' and not (required <= params.keys() <= required | optional):
+                raise RpcError(-32602, 'Invalid mailbox ack parameters')
+            return self.mailbox_store.ack(
+                params['sender'], peer, params['operation_id'], params['delivery_receipt'],
+                **{key: params[key] for key in optional if key in params})
+        except RpcError:
+            raise
+        except (ValueError, TypeError, binascii.Error, OverflowError):
+            raise RpcError(-32602, 'Invalid mailbox parameters') from None
+
+    def _mailbox_v2_rpc(self, peer, method, params):
+        if not isinstance(params, dict):
+            raise RpcError(-32602, 'Invalid mailbox v2 parameters')
+        try:
+            if method == 'MailboxPutV2':
+                required = {'binding_id', 'operation_id', 'ciphertext', 'expires_at', 'envelope_version'}
+                if set(params) != required:
+                    raise RpcError(-32602, 'Invalid mailbox v2 put parameters')
+                data = self._decode_mailbox_bytes(params['ciphertext'])
+                if base64.b64encode(data).decode('ascii') != params['ciphertext']:
+                    raise ValueError('Invalid base64')
+                return self.mailbox_v2_relay.put(
+                    peer, params['binding_id'], params['operation_id'],
+                    data, params['expires_at'],
+                    params['envelope_version'])
+            if method == 'MailboxPollV2':
+                if set(params) != {'binding_id'}:
+                    raise RpcError(-32602, 'Invalid mailbox v2 poll parameters')
+                return self._encode_mailbox_result(
+                    self.mailbox_v2_relay.poll(peer, params['binding_id']))
+            required = {'binding_id', 'mailbox_id', 'operation_id', 'delivery_receipt', 'envelope_digest'}
+            if set(params) != required:
+                raise RpcError(-32602, 'Invalid mailbox v2 ack parameters')
+            if not all(isinstance(value, str) for value in params.values()):
+                raise RpcError(-32602, 'Invalid mailbox v2 ack identity')
+            return self.mailbox_v2_relay.ack(
+                peer, params['binding_id'], params['mailbox_id'], params['operation_id'],
+                params['delivery_receipt'], params['envelope_digest'])
+        except RpcError:
+            raise
+        except (ValueError, TypeError, binascii.Error, OverflowError):
+            raise RpcError(-32602, 'Invalid mailbox v2 parameters') from None
+
+    @staticmethod
+    def _decode_mailbox_bytes(value):
+        if not isinstance(value, str) or not value:
+            raise ValueError('Mailbox ciphertext must be base64 text')
+        return base64.b64decode(value.encode('ascii'), validate=True)
+
+    @staticmethod
+    def _encode_mailbox_result(result):
+        if result is None:
+            return None
+        result = dict(result)
+        if 'ciphertext' in result:
+            result['ciphertext'] = base64.b64encode(result['ciphertext']).decode('ascii')
+        return result
+
     def dispatch_once(self):
+        if self.relay_only:
+            return 0
         with self.journal.dispatch_owner() as owned:
             return self._dispatch_owned() if owned else 0
 
@@ -260,6 +376,14 @@ class MyceliumNode:
 
     def run(self, interval=0.25):
         while not self.stop_event.is_set():
+            if self.relay_only:
+                try:
+                    self.mailbox_v2_relay.cleanup()
+                except sqlite3.OperationalError as error:
+                    if getattr(error, 'sqlite_errorcode', 0) & 255 not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                        raise
+                self.stop_event.wait(5)
+                continue
             self.dispatch_once()
             self.stop_event.wait(interval)
 

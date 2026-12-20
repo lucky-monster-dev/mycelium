@@ -22,9 +22,11 @@ from mycelium_hermes import HermesAdapter
 from mycelium_node import MyceliumNode, make_server
 from mycelium_outbox import Outbox, Route
 from mycelium_pull import PullStore
-from mycelium_pairing import PairingStore, validate_endpoint
+from mycelium_pairing import MAILBOX_ROLES, PairingStore, validate_endpoint
 from mycelium_protocol import PROFILE, RpcError
 from mycelium_pull_client import PullClient
+from mycelium_mailbox import MailboxStore
+from mycelium_mailbox_v2 import MailboxRouteV2Relay
 from mycelium_store import Journal
 
 
@@ -50,16 +52,21 @@ def write_invite(store, endpoint, fingerprint, path, allow):
 
 
 def serve(store, endpoint, fingerprint, tls, bind, adapter, *, invite_path=None, allow=None,
-          network=False, group_enabled=False):
+          network=False, group_enabled=False, mailbox_store=None, mailbox_v2_relay=None,
+          relay_only=False):
     parts = validate_endpoint(endpoint)
     if network:
+        if relay_only:
+            raise ValueError('Relay-only mode uses a paired relay Journal, not an S3e receiver')
         from mycelium_s3e_receiver import ReceiverNode
         if store.journal.group_enabled != (group_enabled is True):
             raise PermissionError('Network receiver and runtime group mode must match')
         node = ReceiverNode(store.journal, adapter, pairing=store)
     else:
         node = MyceliumNode(store.journal, {}, adapter, profile=store.journal.profile,
-                            pairing=store, pull_store=PullStore(store.journal))
+                            pairing=store, pull_store=None if relay_only else PullStore(store.journal),
+                            mailbox_store=mailbox_store, mailbox_v2_relay=mailbox_v2_relay,
+                            relay_only=relay_only)
     service = enrollment.EnrollmentService(store, endpoint, fingerprint)
     with make_server(node, parts.port or 443, enrollment=service, tls=tls, host=bind) as server:
         if invite_path is not None:
@@ -105,6 +112,11 @@ def receiver(args):
     from contextlib import closing
     with closing(sqlite3.connect(db.resolve().as_uri() + '?mode=ro', uri=True)) as connection:
         epoch, profile = connection.execute('SELECT epoch,profile FROM identity').fetchone()
+        if (connection.execute("SELECT 1 FROM sqlite_master WHERE name='mailbox_v2_bindings'").fetchone()
+                and ((args.cmd == 'serve' and not getattr(args, 'relay_only', False))
+                     or args.cmd in ('queue', 'result')
+                     or (args.cmd == 'invite' and not MAILBOX_ROLES.intersection(args.allow)))):
+            raise ValueError('Dedicated mailbox relay journal')
     journal = (ReceiverJournal(db, epoch, profile, trusted_clock=trusted_clock,
                                group_enabled=enabled or group_invite) if network
                else Journal(db, epoch, profile))
@@ -129,7 +141,12 @@ def receiver(args):
         return write_invite(store, args.endpoint, pin, args.file, args.allow)
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.load_cert_chain(args.cert, args.key)
-    if args.minimax:
+    relay_only = bool(getattr(args, 'relay_only', False))
+    if relay_only:
+        if not getattr(args, 'mailbox_v2', False) or network:
+            raise ValueError('Relay-only mode requires --mailbox-v2 on a paired relay Journal')
+        adapter = None
+    elif args.minimax:
         from mycelium_minimax import MiniMaxAdapter
         if not network:
             raise ValueError('Select a dedicated --network receiver for MiniMax')
@@ -140,9 +157,13 @@ def receiver(args):
     else:
         token = os.environ.get('MYCELIUM_HERMES_TOKEN') or getpass.getpass('Hermes A2A token: ')
         adapter = HermesAdapter(args.hermes, token)
+    mailbox_store = MailboxStore.install(store.journal) if getattr(args, 'mailbox', False) else None
+    mailbox_v2_relay = (MailboxRouteV2Relay.install(store.journal)
+                        if getattr(args, 'mailbox_v2', False) else None)
     return serve(store, args.endpoint, pin, tls, args.bind, adapter,
                  invite_path=args.invite, allow=args.allow, network=network,
-                 group_enabled=enabled)
+                 group_enabled=enabled, mailbox_store=mailbox_store, mailbox_v2_relay=mailbox_v2_relay,
+                 relay_only=relay_only)
 
 
 def outbound(args):
@@ -373,7 +394,7 @@ def main(argv=None):
     invite = sub.add_parser('invite')
     invite.add_argument('--text-only-verified', action='store_true',
                         help='Operator has verified Hermes A2A runs without tools or shared context')
-    serve_cmd.add_argument('--text-only-verified', action='store_true', required=True,
+    serve_cmd.add_argument('--text-only-verified', action='store_true',
                            help='Use only a verified isolated, text-only A2A profile')
     for command in (serve_cmd, invite):
         command.add_argument('endpoint')
@@ -384,19 +405,25 @@ def main(argv=None):
     backend = serve_cmd.add_mutually_exclusive_group(required=True)
     backend.add_argument('--hermes')
     backend.add_argument('--minimax', type=Path, help='Private MiniMax route JSON; requires --network')
+    backend.add_argument('--relay-only', action='store_true',
+                         help='Expose only MailboxRoute v2; never accepts or runs native tasks')
     serve_cmd.add_argument('--bind', default='127.0.0.1')
     for command in (init, serve_cmd):
         command.add_argument('--group-enabled', action='store_true', default=None,
                              help='Enable dedicated group-turn admission on a network receiver')
     serve_cmd.add_argument('--invite', type=Path, help='Create a new invitation file on startup')
-    serve_cmd.add_argument('--allow', action='append', choices=['consult', 'group.consult', 'message', 'pull'])
+    serve_cmd.add_argument('--mailbox', action='store_true',
+                           help='Enable inert mailbox RPC storage on this paired relay journal')
+    serve_cmd.add_argument('--mailbox-v2', action='store_true',
+                           help='Enable MailboxRoute v2 RPC storage on this paired relay journal')
+    serve_cmd.add_argument('--allow', action='append', choices=['consult', 'group.consult', 'message', 'pull', *sorted(MAILBOX_ROLES)])
     join = sub.add_parser('join')
     join.add_argument('--name', default='desktop')
     join.add_argument('--ask', metavar='TEXT', help='Ask the paired profile after joining')
     for command in (invite, join):
         command.add_argument('file', type=Path)
         command.add_argument('--allow', action='append',
-                             choices=['consult', 'group.consult', 'message', 'pull'], required=True)
+                             choices=['consult', 'group.consult', 'message', 'pull', *sorted(MAILBOX_ROLES)], required=True)
     ask = sub.add_parser('ask')
     ask.add_argument('text')
     ask.add_argument('--request-id', help='Reuse this ID with identical text to resume after a disconnect')
@@ -413,7 +440,23 @@ def main(argv=None):
     import mycelium_group_cli
     mycelium_group_cli.register(sub)
     mycelium_chat.register(sub)
+    import mycelium_mailbox_cli
+    mycelium_mailbox_cli.register(sub)
     args = parser.parse_args(argv)
+    if args.cmd == 'mail':
+        args.home = agent_home(args.home, args.agent)
+        return mycelium_mailbox_cli.run(args)
+    if args.cmd == 'serve':
+        if args.relay_only != args.mailbox_v2 or (args.relay_only and args.mailbox):
+            parser.error('Use --relay-only and --mailbox-v2 together without --mailbox')
+        if not args.relay_only and not args.text_only_verified:
+            parser.error('Native receivers require --text-only-verified')
+        if args.allow and args.relay_only != bool(MAILBOX_ROLES.intersection(args.allow)):
+            parser.error('Specify a dedicated invitation for the selected runtime')
+    if args.cmd == 'serve' and getattr(args, 'network', False) and getattr(args, 'mailbox', False):
+        parser.error('--mailbox is not supported with --network until the S3e journal layout is extended')
+    if args.cmd == 'serve' and getattr(args, 'network', False) and getattr(args, 'mailbox_v2', False):
+        parser.error('--mailbox-v2 is not supported with --network until the S3e journal layout is extended')
     if args.cmd == 'group':
         return mycelium_group_cli.run(args)
     if args.cmd == 'serve' and bool(args.invite) != bool(args.allow):

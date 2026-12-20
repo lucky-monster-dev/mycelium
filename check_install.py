@@ -28,6 +28,8 @@ MODULES = (
     "mycelium_pull_client",
     "mycelium_chat", "mycelium_group_cli", "mycelium_room", "mycelium_boot",
     "mycelium_minimax", "mycelium_s3e_clock", "mycelium_s3e_route", "mycelium_s3e_receiver",
+    "mycelium_mailbox", "mycelium_mailbox_inbox", "mycelium_mailbox_worker",
+    "mycelium_mailbox_v2", "mycelium_mailbox_sender", "mycelium_mailbox_cli",
 )
 PACKAGE_FILES = {*(name + ".py" for name in MODULES), "__main__.py"}
 
@@ -155,7 +157,7 @@ def main() -> int:
         installed = install / package.name
         shutil.copyfile(package, installed)
         for action in (["group", "create", "--help"], ["group", "chat", "--help"],
-                       ["chat", "--help"], ["serve", "--help"]):
+                       ["chat", "--help"], ["mail", "--help"], ["serve", "--help"]):
             run([sys.executable, "-I", "-B", str(installed), *action], cwd=install)
         run([sys.executable, "-I", "-B", str(installed), "--home", "network",
              "init", "--network", "node/network"], cwd=install)
