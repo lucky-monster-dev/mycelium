@@ -18,7 +18,7 @@ This release contains the portable direct agent network and MailboxRoute v2.
 - `check_install.py` from a clean temporary install directory.
 - Project source suite recorded on 19 December 2026: 413 passed, 3 skipped;
   the public checkout independently reproduces the contract suite below.
-- Public mailbox/node/process contract suite: 61 tests, 1 expected skip.
+- Public mailbox/node/process/Hermes MCP contract suite: 72 tests, 1 expected skip.
 - Process-boundary persistence: after Put, fresh processes reopened the same
   relay Journal, delivered the same envelope, completed ACK and left the next
   poll empty.

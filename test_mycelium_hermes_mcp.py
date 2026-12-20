@@ -1,4 +1,8 @@
 import argparse
+import json
+import os
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -60,8 +64,41 @@ class HermesMcpContractTests(unittest.TestCase):
     def test_failed_probe_report_has_nonzero_cli_exit_code(self):
         self.assertEqual(mycelium_cli._result_exit_code({"state": "test_failed"}), 1)
         self.assertEqual(mycelium_cli._result_exit_code({"state": "inactive"}), 1)
+        for state in ("missing", "conflict", "disabled", "filtered"):
+            self.assertEqual(mycelium_cli._result_exit_code({"state": state}), 1)
         self.assertEqual(mycelium_cli._result_exit_code({"state": "healthy"}), 0)
         self.assertEqual(mycelium_cli._result_exit_code(None), 0)
+
+    @unittest.skipUnless(
+        os.environ.get("LOCALAPPDATA") and
+        (Path(os.environ["LOCALAPPDATA"]) / "hermes" / "hermes-agent" / "venv" / "Scripts" / "python.exe").is_file(),
+        "Hermes runtime is not installed",
+    )
+    def test_installed_hermes_runtime_updates_catalog_and_preserves_malformed_config(self):
+        hermes_python = Path(os.environ["LOCALAPPDATA"]) / "hermes" / "hermes-agent" / "venv" / "Scripts" / "python.exe"
+        expected = {"command": "python", "args": ["-B", "MYCELIUM.pyz"], "enabled": True}
+        with tempfile.TemporaryDirectory() as root:
+            home = Path(root)
+            config = home / "config.yaml"
+            config.write_text(json.dumps({
+                "mcp_servers": {"mycelium": expected},
+                "platform_toolsets": {"cli": ["hermes-cli"]},
+            }), encoding="utf-8")
+            self.assertEqual(hermes_mcp._atomic_enable(hermes_python, home, "mycelium", "cli", expected), 0)
+            parsed = subprocess.run(
+                [str(hermes_python), "-c", "import json, sys, yaml; print(json.dumps(yaml.safe_load(open(sys.argv[1], encoding='utf-8'))))", str(config)],
+                capture_output=True, text=True, check=True,
+            )
+            saved = json.loads(parsed.stdout)
+            self.assertIn("mycelium", saved["platform_toolsets"]["cli"])
+
+            config.write_text(json.dumps({
+                "mcp_servers": {"mycelium": expected},
+                "platform_toolsets": [],
+            }), encoding="utf-8")
+            before = config.read_bytes()
+            self.assertEqual(hermes_mcp._atomic_enable(hermes_python, home, "mycelium", "cli", expected), 8)
+            self.assertEqual(config.read_bytes(), before)
 
     def test_expected_server_keeps_home_agent_and_ca_in_bridge_args(self):
         args = argparse.Namespace(

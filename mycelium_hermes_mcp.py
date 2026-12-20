@@ -483,9 +483,10 @@ with user_config_edit(path) as config:
         raise SystemExit(7)
     platform_toolsets = config.get("platform_toolsets")
     if not isinstance(platform_toolsets, dict):
-        platform_toolsets = {}
-        config["platform_toolsets"] = platform_toolsets
+        raise SystemExit(8)
     selected = parse_platform_toolsets_value(platform_toolsets.get(platform))
+    if platform in platform_toolsets and selected is None:
+        raise SystemExit(8)
     if selected is None:
         selected = [_platform_default_toolset(platform)]
     selected = [str(value) for value in selected]
@@ -660,6 +661,8 @@ def install(args):
                 raise HermesMcpError("Hermes managed installation отказал в изменении active catalog")
             if enable_result == 7:
                 raise HermesMcpError("Регистрация MYCELIUM изменилась до активации; повтори doctor")
+            if enable_result == 8:
+                raise HermesMcpError("Hermes profile содержит malformed platform_toolsets; запись не изменена")
             raise HermesMcpError("Hermes не активировал MYCELIUM в platform_toolsets")
         effective_result = _read_effective_result(hermes_python, hermes_home, args.name, args.platform)
         effective = effective_result.get("entry") if isinstance(effective_result.get("entry"), dict) else None

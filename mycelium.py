@@ -336,7 +336,10 @@ ALIAS = re.compile('[a-z0-9][a-z0-9_-]{0,47}')
 
 
 def _result_exit_code(value):
-    return 1 if isinstance(value, dict) and value.get('state') in {'test_failed', 'inactive'} else 0
+    unhealthy = {
+        'missing', 'conflict', 'disabled', 'filtered', 'inactive', 'test_failed',
+    }
+    return 1 if isinstance(value, dict) and value.get('state') in unhealthy else 0
 
 
 def agent_home(home, alias):
