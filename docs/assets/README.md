@@ -5,12 +5,15 @@ The integrated scenes carry both the atmosphere of the MYCELIUM world and the pr
 ## Generated scenes
 
 - `00-hero-infographic.png` — Integrated hero scene: Harness A, Harness B, the MYCELIUM relay and a recovered receipt signal live inside the network artwork.
-- `07-trust-boundary-infographic.png` — Integrated trust-boundary scene: sender and recipient harnesses, relay boundary and opaque payload are labelled inside the artwork.
-- `08-operation-recovery-infographic.svg` — Integrated recovery scene: one network path contains Connect, Ask, Route, Recover and Receipt phases.
+- `01-network-map-generative.png` — Generative network map: Harness A and Harness B connect through Pair, Identify, Deliver, Receipt and Recover stages.
+- `04-harness-layer-generative.png` — Generative harness layer: Inventory, Descriptor, Synthetic Probe and Adapters grow from one local root.
+- `05-capability-network-generative.png` — Generative capability network: Pairing, Identity, Direct A2A, Receipts, Recovery and Optional Relay feed one shared core.
+- `07-trust-boundary-generative.png` — Generative trust-boundary scene: sender and recipient harnesses, relay boundary and opaque payload are labelled inside the artwork.
+- `08-operation-recovery-generative.png` — Generative recovery scene: one network path contains Connect, Ask, Route, Recover and Receipt phases.
 
 ## Explanatory diagrams
 
-These self-contained SVGs are sized for GitHub Markdown and use the MYCELIUM dark palette. Place the matching image in the relevant section of the public README or release documentation.
+These self-contained SVGs remain as deterministic technical fallbacks. The public README uses the generative scenes above for its product story.
 
 - `01-network-map.svg` — Alt text: “Independent harnesses connect through MYCELIUM pairing and optional relay delivery; each agent keeps its own runtime, identity, and permissions.” Intended placement: overview of the direct agent-to-agent network.
 - `02-request-lifecycle.svg` — Alt text: “A request uses one operation ID. After delivery, a dropped response is resolved by reconciling the same operation and reading its receipt.” Intended placement: operation recovery and receipt workflow.

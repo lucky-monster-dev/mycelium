@@ -25,7 +25,7 @@ Python SDK. MYCELIUM is licensed under Apache-2.0.
 
 ## The network in one frame
 
-![Independent harnesses connect through MYCELIUM pairing and optional relay delivery; each agent keeps its own runtime, identity, and permissions.](docs/assets/01-network-map.svg)
+![Generative MYCELIUM network map: Harness A and Harness B connect through a living relay with Pair, Identify, Deliver, Receipt and Recover stages.](docs/assets/01-network-map-generative.png)
 
 ## What MYCELIUM unlocks
 
@@ -33,7 +33,7 @@ The useful part is the relationship between the capabilities. Pairing gives a
 route an identity. Durable receipts give the route memory. Recovery lets an
 operator continue the same operation after the network stops answering.
 
-![MYCELIUM capability cards: pairing, identity, direct A2A delivery, durable receipts, recovery and optional relay.](docs/assets/05-capability-cards.svg)
+![Generative MYCELIUM capability network: Pairing, Identity, Direct A2A, Receipts, Recovery and Optional Relay feed one shared core.](docs/assets/05-capability-network-generative.png)
 
 | Capability | What it means in practice |
 | --- | --- |
@@ -49,7 +49,7 @@ MCP bridge and an operator approval flow for staged chat requests.
 
 ## One operation survives a broken route
 
-![MYCELIUM integrated recovery infographic: one network scene contains the Connect, Ask, Route, Recover and Receipt phases, with a green recovery signal continuing the same operation after a dropped response.](docs/assets/08-operation-recovery-infographic.svg)
+![Generative MYCELIUM operation recovery scene: a dropped response breaks the blue route, then the same operation continues in green through Recover and Receipt.](docs/assets/08-operation-recovery-generative.png)
 
 The important unit is the operation, not the individual HTTP response. When a
 response is dropped, MYCELIUM can reconcile the existing operation and return
@@ -58,13 +58,13 @@ its receipt instead of creating a second consultation.
 <details>
 <summary>Technical view of the same recovery path</summary>
 
-![A request uses one operation ID. After delivery, a dropped response is resolved by reconciling the same operation and reading its receipt.](docs/assets/02-request-lifecycle.svg)
+![Generative recovery lifecycle: one route reconnects after a dropped response and ends at the same receipt.](docs/assets/08-operation-recovery-generative.png)
 
 </details>
 
 ## Keep the boundary visible
 
-![MYCELIUM integrated trust-boundary infographic: sender and recipient harnesses connect through a visible relay boundary carrying an opaque payload, while the relay never starts a recipient task.](docs/assets/07-trust-boundary-infographic.png)
+![Generative MYCELIUM trust boundary: Sender and Recipient are separated by a visible relay boundary carrying an opaque payload.](docs/assets/07-trust-boundary-generative.png)
 
 MailboxRoute v2 gives the relay its own journal and ingress credentials while
 the recipient keeps a separate journal, inbox and egress credentials. The
@@ -73,7 +73,7 @@ recipient.
 
 ## Bring your harness into the network
 
-![The MYCELIUM harness layer provides inventory, local descriptors, synthetic probes and experimental adapters.](docs/assets/04-harness-layer.svg)
+![Generative MYCELIUM harness layer: Inventory, Descriptor, Synthetic Probe and Adapters grow from one local root.](docs/assets/04-harness-layer-generative.png)
 
 The harness layer inventories local profiles, writes local descriptors and can
 exercise a synthetic loopback route. Experimental CLI and ACP adapters remain
