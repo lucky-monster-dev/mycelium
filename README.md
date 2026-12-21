@@ -25,7 +25,10 @@ Python SDK. MYCELIUM is licensed under Apache-2.0.
 
 ## The network in one frame
 
-![Generative MYCELIUM network map: Harness A and Harness B connect through a living relay with Pair, Identify, Deliver, Receipt and Recover stages.](docs/assets/01-network-map-generative.png)
+![Generative MYCELIUM network map: Harness A and Harness B connect through a living fungal network with an optional relay path.](docs/assets/01-network-map-generative.png)
+
+This is the product-level view of the network. The exact recovery order is shown
+in the operation story below, where the same operation continues into its receipt.
 
 ## What MYCELIUM unlocks
 

@@ -5,7 +5,7 @@ The integrated scenes carry both the atmosphere of the MYCELIUM world and the pr
 ## Generated scenes
 
 - `00-hero-infographic.png` — Integrated hero scene: Harness A, Harness B, the MYCELIUM relay and a recovered receipt signal live inside the network artwork.
-- `01-network-map-generative.png` — Generative network map: Harness A and Harness B connect through Pair, Identify, Deliver, Receipt and Recover stages.
+- `01-network-map-generative.png` — Generative product-level network map: Harness A and Harness B connect through a living fungal network with an optional relay path.
 - `04-harness-layer-generative.png` — Generative harness layer: Inventory, Descriptor, Synthetic Probe and Adapters grow from one local root.
 - `05-capability-network-generative.png` — Generative capability network: Pairing, Identity, Direct A2A, Receipts, Recovery and Optional Relay feed one shared core.
 - `07-trust-boundary-generative.png` — Generative trust-boundary scene: sender and recipient harnesses, relay boundary and opaque payload are labelled inside the artwork.
