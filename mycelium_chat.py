@@ -84,7 +84,7 @@ class ChatServer:
         return types.ListToolsResult(tools=[
             types.Tool(
                 name='ask_agent',
-                description='Ask the operator-selected MYCELIUM agent one question.',
+                description='Prepare a question for the selected agent. The local operator approves delivery separately.',
                 input_schema={
                     'type': 'object',
                     'required': ['question', 'request_id'],
@@ -125,9 +125,11 @@ class ChatServer:
                 result = await asyncio.to_thread(
                     mycelium.sender,
                     Namespace(home=self.home, ca=self.ca, cmd='ask', text=question,
-                              request_id=request_id),
+                              request_id=request_id, operator_approved=False),
                 )
-                return _result({'operation_id': _operation_id(result), 'answer': _answer(result)})
+                return _result({'operation_id': _operation_id(result),
+                                'status': result.get('state', 'prepared'),
+                                'approval_required': result.get('approval_required', True)})
             except Exception as error:
                 return _result(_error(error), error=True)
         if params.name == 'read_receipt':

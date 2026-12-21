@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from uuid import UUID
 
 from mycelium_store import Journal
-from mycelium_protocol import A2A_VERSION, MAX_ENVELOPE_BYTES, MAX_TEXT_BYTES, PROFILE, RpcError, parse_envelope, valid_id
+from mycelium_protocol import A2A_VERSION, MAX_ENVELOPE_BYTES, MAX_TEXT_BYTES, PROFILE, RpcError, parse_envelope, task_correlation, valid_id
 
 
 TASK_STATES = {
@@ -30,6 +30,11 @@ class Observation:
     state: str
     native_ref: str | None = None
     result: str | None = None
+    native_identity: str | None = None
+    payload_digest: str | None = None
+    generation: int | None = None
+    dispatch_proof: str | None = None
+    retry_disposition: str | None = None
 
 
 class EchoAdapter:
@@ -41,6 +46,12 @@ class EchoAdapter:
 
 
 class MyceliumNode:
+    _correlation = staticmethod(task_correlation)
+
+    @classmethod
+    def _check_correlation(cls, row, value):
+        return isinstance(value, str) and value == cls._correlation(row)
+
     def __init__(self, journal, tokens, adapter, *, profile='node/default', clock=None,
                  pairing=None, pull_store=None, mailbox_store=None, mailbox_v2_relay=None,
                  relay_only=False):
@@ -117,6 +128,15 @@ class MyceliumNode:
                     'digest': row['digest'],
                     'attempt': row['attempt'],
                     'attempt_id': row['attempt_id'],
+                    'generation': row['generation'],
+                    'dispatch_state': row['dispatch_state'],
+                    'dispatch_proof': row['dispatch_proof'],
+                    'retry_disposition': row['retry_disposition'],
+                    'native_ref': row['native_ref'],
+                    'native_identity': row['native_identity'],
+                    'correlation': self._correlation(row),
+                    'descriptor_digest': row['descriptor_digest'],
+                    'cancel_disposition': row['cancel_disposition'],
                     'state': row['state'],
                     'failure': row['failure'],
                 }
@@ -167,6 +187,8 @@ class MyceliumNode:
         if method == 'FindReceipt':
             probe = isinstance(params, dict) and params.get('mode') == 'consult-v1'
             keys = {'operation_id', 'receiver_epoch'} | ({'mode'} if probe else set())
+            if isinstance(params, dict) and 'correlation' in params:
+                keys.add('correlation')
             if (not isinstance(params, dict) or set(params) != keys
                     or not valid_id(params['operation_id'])):
                 raise RpcError(-32602, 'Operation ID and receiver epoch required')
@@ -177,11 +199,13 @@ class MyceliumNode:
                 return dict(params, missing=True, destination=self.profile)
             if row is None:
                 raise RpcError(-32001, 'Task not found')
+            if 'correlation' in params and not self._check_correlation(row, params['correlation']):
+                raise RpcError(-32009, 'Correlation mismatch')
             return self._task(row)
         if method not in ('GetTask', 'CancelTask'):
             raise RpcError(-32601, 'Unsupported method')
         task_id = params.get('id')
-        if set(params) != {'id'} or not isinstance(task_id, str):
+        if set(params) not in ({'id'}, {'id', 'correlation'}) or not isinstance(task_id, str):
             raise RpcError(-32602, 'Task id required')
         try:
             if str(UUID(task_id)) != task_id:
@@ -192,8 +216,14 @@ class MyceliumNode:
             row = self.journal.lookup(peer, task_id)
             if row is None:
                 raise RpcError(-32001, 'Task not found')
+            if 'correlation' in params and not self._check_correlation(row, params['correlation']):
+                raise RpcError(-32009, 'Correlation mismatch')
             return self._task(row)
-        row = self.journal.cancel(peer, task_id, can_cancel_native=callable(getattr(self.adapter, 'cancel', None)))
+        correlation = params.get('correlation')
+        if 'correlation' in params and not isinstance(correlation, str):
+            raise RpcError(-32009, 'Correlation mismatch')
+        row = self.journal.cancel(peer, task_id, correlation=correlation,
+                                  can_cancel_native=callable(getattr(self.adapter, 'cancel', None)))
         if row is None:
             raise RpcError(-32001, 'Task not found')
         return self._task(row)
@@ -301,24 +331,42 @@ class MyceliumNode:
             if row['state'] == 'cancel_pending':
                 observed = self._bounded_observe(row)
                 if self._record(row, observed):
+                    if observed.state in ('completed', 'provider_failed'):
+                        self.journal.cancel_unknown(row['id'], row['attempt_id'], 'unknown')
                     forget(row['attempt_id'])
                     continue
                 try:
                     confirmed = self.adapter.cancel(row)
                 except (AttributeError, OSError, TimeoutError):
-                    confirmed = False
+                    confirmed = None
                 if confirmed is True:
                     self.journal.confirm_cancel(row['id'], row['attempt_id'])
+                    forget(row['attempt_id'])
+                elif confirmed is False or confirmed is None:
+                    self.journal.cancel_unknown(row['id'], row['attempt_id'],
+                                                'unsupported' if confirmed is False else 'unknown')
                     forget(row['attempt_id'])
                 continue
             lost = False
             if row['state'] == 'working':
+                if row['dispatch_proof'] == 'legacy:v2':
+                    continue
                 observed = self._bounded_observe(row)
                 if self._record(row, observed):
                     forget(row['attempt_id'])
                     continue
                 lost = observed.state in ('missing', 'unknown')
                 if not lost and self.clock() < row['attempt_deadline']:
+                    continue
+                if observed.state == 'deferred' and self.clock() >= row['attempt_deadline']:
+                    self.journal.record_deferred(row['id'], row['attempt_id'],
+                                                operation_id=row['operation_id'],
+                                                native_ref=observed.native_ref,
+                                                native_identity=observed.native_identity,
+                                                payload_digest=observed.payload_digest or row['digest'],
+                                                generation=observed.generation if observed.generation is not None
+                                                else row['generation'])
+                    forget(row['attempt_id'])
                     continue
             claimed = self.journal.claim(row['id'], row['attempt_id'], self.clock(), lost=lost,
                                          observation_version=row['observation_version'])
@@ -358,20 +406,51 @@ class MyceliumNode:
             raise TypeError('Expected an adapter observation')
         if observation.state in ('running', 'completed', 'provider_failed') and not observation.native_ref:
             raise ValueError('A correlated native reference is required')
-        if observation.state not in ('running', 'completed', 'provider_failed', 'missing', 'unknown', 'deferred'):
+        if observation.state not in ('running', 'completed', 'provider_failed', 'missing', 'unknown',
+                                    'deferred', 'not_started', 'pre_dispatch_failed'):
             raise ValueError('Unsupported adapter observation')
         return observation
 
     def _record(self, task, observation):
+        native_identity = observation.native_identity or observation.native_ref
+        payload_digest = observation.payload_digest or task['digest']
+        generation = observation.generation if observation.generation is not None else task['generation']
+        callback = {
+            'operation_id': task['operation_id'],
+            'native_identity': native_identity,
+            'payload_digest': payload_digest,
+            'generation': generation,
+        }
         if observation.state == 'provider_failed':
-            return self.journal.provider_failed(task['id'], task['attempt_id'], observation.native_ref)
+            if task['state'] in ('cancel_pending', 'canceled'):
+                return self.journal.record_late_result(task['id'], task['attempt_id'],
+                                                      observation.result or 'provider_failed',
+                                                      observation.native_ref, **callback)
+            return self.journal.provider_failed(task['id'], task['attempt_id'], observation.native_ref,
+                                                dispatch_proof=observation.dispatch_proof, **callback)
         if observation.state == 'completed':
             result = observation.result
             if not isinstance(result, str) or not 0 < len(result.encode('utf-8')) <= MAX_TEXT_BYTES:
                 raise ValueError('Invalid adapter result')
-            return self.journal.complete(task['id'], task['attempt_id'], result, observation.native_ref)
+            if task['state'] in ('cancel_pending', 'canceled'):
+                return self.journal.record_late_result(task['id'], task['attempt_id'], result,
+                                                      observation.native_ref, **callback)
+            return self.journal.complete(task['id'], task['attempt_id'], result,
+                                         observation.native_ref, **callback)
         if observation.state == 'running':
-            self.journal.record_native(task['id'], task['attempt_id'], observation.native_ref)
+            self.journal.record_native(task['id'], task['attempt_id'], observation.native_ref, **callback)
+        elif observation.state in ('not_started', 'pre_dispatch_failed'):
+            if observation.dispatch_proof and observation.retry_disposition == 'auto_safe':
+                return self.journal.pre_dispatch_retry(task['id'], task['attempt_id'],
+                                                       observation.dispatch_proof, **callback)
+            return self.journal.record_unknown(task['id'], task['attempt_id'], **callback)
+        elif observation.state == 'deferred':
+            self.journal.record_deferred(task['id'], task['attempt_id'], native_ref=observation.native_ref, **callback)
+            return False
+        elif observation.state == 'unknown':
+            return self.journal.record_unknown(task['id'], task['attempt_id'],
+                                               native_ref=observation.native_ref,
+                                               **callback)
         return False
 
     def run(self, interval=0.25):

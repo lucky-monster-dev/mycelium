@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import tempfile
+import sqlite3
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -265,7 +266,7 @@ class NodeTests(unittest.TestCase):
         self.assertEqual(self.get(task_id)['status']['state'], 'TASK_STATE_WORKING')
         self.adapter.status[second['attempt_id']] = Observation('completed', 'second', 'recovered')
         self.assertEqual(self.node.dispatch_once(), 0)
-        self.assertEqual(self.get(task_id)['artifacts'][0]['parts'], [{'text': 'recovered'}])
+        self.assertEqual(self.get(task_id)['artifacts'][0]['parts'][0]['text'], 'recovered')
         self.assertFalse(self.journal.complete(task_id, second['attempt_id'], 'second delivery', 'second'))
 
     def test_journal_profile_and_task_id_are_bound_before_dispatch(self):
@@ -295,12 +296,9 @@ class NodeTests(unittest.TestCase):
         self.node.dispatch_once()
         self.now += RECOVERY_WINDOW
         self.node = self.open_node()
-        self.node.dispatch_once()
-        self.assertEqual(len(set(self.adapter.started)), 2)
-        self.now += ATTEMPT_TIMEOUT
-        self.node = self.open_node()
         self.assertEqual(self.node.dispatch_once(), 0)
-        self.assertEqual(self.get(task_id)['metadata']['mycelium']['failure'], 'attempts_exhausted')
+        self.assertEqual(len(set(self.adapter.started)), 1)
+        self.assertEqual(self.get(task_id)['metadata']['mycelium']['retry_disposition'], 'manual_reconcile')
         independent = self.send(self.params('message'))
         self.assertEqual(self.get(independent)['status']['state'], 'TASK_STATE_COMPLETED')
 
@@ -312,14 +310,11 @@ class NodeTests(unittest.TestCase):
         self.adapter.status[first] = Observation('unknown')
         self.now += RECOVERY_WINDOW
         self.node = self.open_node()
-        self.assertEqual(self.node.dispatch_once(), 1)
-        _, second = self.adapter.started
-        self.assertNotEqual(first, second)
+        self.assertEqual(self.node.dispatch_once(), 0)
+        self.assertEqual(self.adapter.started, [first])
         self.assertFalse(self.journal.complete(task, first, 'late', 'old'))
-        self.adapter.status[second] = Observation('completed', 'new', 'answer')
-        self.node.dispatch_once()
         self.assertEqual(self.send(params), task)
-        self.assertEqual(self.get(task)['artifacts'][0]['parts'], [{'text': 'answer'}])
+        self.assertNotIn('artifacts', self.get(task))
         self.assertEqual(self.node.dispatch_once(), 0)
 
     def test_provider_retry_preserves_receipt_and_fences_old_result_after_restart(self):
@@ -333,15 +328,10 @@ class NodeTests(unittest.TestCase):
         self.node = self.open_node()
         self.assertEqual(self.node.dispatch_once(), 0)
         self.assertEqual(self.send(params), task_id)
-        self.now += RECOVERY_WINDOW
-        self.assertEqual(self.node.dispatch_once(), 1)
-        _, current = self.adapter.started
-        self.assertNotEqual(old, current)
         self.assertFalse(self.journal.complete(task_id, old, 'stale', 'native-error'))
         self.assertFalse(self.journal.provider_failed(task_id, old, 'native-error'))
-        self.adapter.status[current] = Observation('completed', 'native-ok', 'answer')
-        self.node.dispatch_once()
-        self.assertEqual(self.get(task_id)['artifacts'][0]['parts'], [{'text': 'answer'}])
+        self.assertEqual(self.get(task_id)['metadata']['mycelium']['retry_disposition'], 'manual_reconcile')
+        self.assertNotIn('artifacts', self.get(task_id))
         self.assertEqual(self.send(params), task_id)
 
     def test_two_terminal_provider_notices_exhaust_only_the_current_consultation(self):
@@ -352,10 +342,10 @@ class NodeTests(unittest.TestCase):
             self.node = self.open_node()
             self.node.dispatch_once()
             self.node.dispatch_once()
-            self.assertEqual(start.call_count, 2)
+            self.assertEqual(start.call_count, 1)
         result = self.get(task_id)
         self.assertNotIn('artifacts', result)
-        self.assertEqual(result['metadata']['mycelium']['failure'], 'attempts_exhausted')
+        self.assertEqual(result['metadata']['mycelium']['retry_disposition'], 'manual_reconcile')
         self.assertEqual(self.get(self.send(self.params('message')))['status']['state'], 'TASK_STATE_COMPLETED')
 
     def test_revoke_or_cancel_between_provider_attempts_blocks_restart(self):
@@ -367,7 +357,7 @@ class NodeTests(unittest.TestCase):
         self.now += RECOVERY_WINDOW
         self.assertEqual(self.open_node().dispatch_once(), 0)
         self.assertEqual(self.get(first)['status']['state'], 'TASK_STATE_CANCELED')
-        self.assertEqual(self.get(second)['metadata']['mycelium']['failure'], 'grant_revoked')
+        self.assertEqual(self.get(second)['metadata']['mycelium']['retry_disposition'], 'manual_reconcile')
 
     def test_receipt_reconciliation_obeys_owner_read_grant_and_epoch(self):
         params = self.params()
@@ -518,8 +508,9 @@ class NodeTests(unittest.TestCase):
         self.assertEqual(self.node.dispatch_once(), 0)
         self.assertEqual(self.get(task_id)['metadata']['mycelium']['attempt'], 1)
         self.now += ATTEMPT_TIMEOUT
-        self.assertEqual(self.node.dispatch_once(), 1)
-        self.assertEqual(self.get(task_id)['metadata']['mycelium']['attempt'], 2)
+        self.assertEqual(self.node.dispatch_once(), 0)
+        self.assertEqual(self.get(task_id)['metadata']['mycelium']['attempt'], 1)
+        self.assertEqual(self.get(task_id)['metadata']['mycelium']['retry_disposition'], 'manual_reconcile')
 
     def test_hermes_replacement_does_not_block_next_ready_result_in_same_scan(self):
         first_id = self.send()
@@ -542,21 +533,146 @@ class NodeTests(unittest.TestCase):
             return {'tasks': [terminal]}
         self.now += ATTEMPT_TIMEOUT + 1
         with patch.object(self.adapter.client, 'call', side_effect=native_rpc):
-            self.assertEqual(self.node.dispatch_once(), 1)
+            self.assertEqual(self.node.dispatch_once(), 0)
         result = self.get(second_id)
         self.assertEqual(result['metadata']['mycelium']['attempt'], 1)
-        self.assertEqual(result['artifacts'][0]['parts'], [{'text': 'answer'}])
+        self.assertNotIn('artifacts', result)
 
     def test_stop_after_claim_prevents_recovery_until_cancel_observed(self):
         task_id = self.send()
+        def running_start(task):
+            self.adapter.started.append(task['attempt_id'])
+            return Observation('running', 'native')
+        self.adapter.start = running_start
         self.node.dispatch_once()
         attempt_id, = self.adapter.started
         self.node.rpc('alice', 'CancelTask', {'id': task_id})
         self.now += ATTEMPT_TIMEOUT
         self.assertEqual(self.node.dispatch_once(), 0)
-        self.assertEqual(self.get(task_id)['metadata']['mycelium']['state'], 'cancel_pending')
-        self.assertTrue(self.journal.complete(task_id, attempt_id, 'late but observed', 'native'))
-        self.assertEqual(self.get(task_id)['status']['state'], 'TASK_STATE_COMPLETED')
+        self.assertEqual(self.get(task_id)['metadata']['mycelium']['state'], 'canceled')
+        self.assertEqual(self.get(task_id)['metadata']['mycelium']['cancel_disposition'], 'unsupported')
+        self.assertFalse(self.journal.complete(task_id, attempt_id, 'late but observed', 'native'))
+        self.assertEqual(self.get(task_id)['status']['state'], 'TASK_STATE_CANCELED')
+        self.assertNotIn('late_result', self.get(task_id)['metadata']['mycelium'])
+        self.assertEqual(self.journal.lookup('alice', task_id)['late_result'], 'late but observed')
+
+    def test_completed_observation_during_cancel_pending_is_kept_as_late_result(self):
+        task_id = self.send()
+        self.adapter.start = lambda task: Observation('running', 'native')
+        self.node.dispatch_once()
+        self.adapter.cancelable.clear()
+        self.adapter.observe = lambda task: Observation('completed', 'native', 'late answer')
+        self.node.rpc('alice', 'CancelTask', {'id': task_id})
+        self.assertEqual(self.node.dispatch_once(), 0)
+        row = self.journal.lookup('alice', task_id)
+        self.assertEqual(row['state'], 'canceled')
+        self.assertEqual(row['late_result'], 'late answer')
+
+    def test_callback_without_attempt_id_is_rejected(self):
+        task_id = self.send()
+        self.adapter.start = lambda task: Observation('running', 'native')
+        self.node.dispatch_once()
+        with self.journal.transaction() as db:
+            row = dict(db.execute('SELECT * FROM tasks WHERE id=?', (task_id,)).fetchone())
+        self.assertFalse(self.journal.complete(
+            task_id, None, 'forged', 'native', operation_id=row['operation_id'],
+            native_identity='native', payload_digest=row['digest'], generation=row['generation']))
+        self.assertNotIn('artifacts', self.get(task_id))
+
+    def test_initial_receipt_survives_dispatch(self):
+        task = self.node.rpc('alice', 'SendMessage', self.params())['task']
+        params = {'id': task['id'], 'correlation': task['metadata']['mycelium']['correlation']}
+        self.adapter.start = lambda task: Observation('running', 'native')
+        self.assertEqual(self.node.dispatch_once(), 1)
+        current = self.node.rpc('alice', 'GetTask', params)
+        self.assertEqual(current['metadata']['mycelium']['correlation'], params['correlation'])
+        canceled = self.node.rpc('alice', 'CancelTask', params)
+        self.assertEqual(canceled['metadata']['mycelium']['state'], 'cancel_pending')
+
+    def test_cancel_with_stale_correlation_leaves_task_untouched(self):
+        task_id = self.send()
+        key = self.get(task_id)['metadata']['mycelium']['correlation']
+        for invalid in (None, 'stale'):
+            with self.assertRaisesRegex(RpcError, 'Correlation mismatch'):
+                self.node.rpc('alice', 'CancelTask', {'id': task_id, 'correlation': invalid})
+        self.assertEqual(self.journal.lookup('alice', task_id)['state'], 'submitted')
+        canceled = self.node.rpc('alice', 'CancelTask', {'id': task_id, 'correlation': key})
+        self.assertEqual(canceled['status']['state'], 'TASK_STATE_CANCELED')
+
+    def test_cancel_before_claim_fences_native_start(self):
+        task_id = self.send()
+        canceled = self.node.rpc('alice', 'CancelTask', {'id': task_id})
+        self.assertEqual(canceled['status']['state'], 'TASK_STATE_CANCELED')
+        self.assertEqual(self.node.dispatch_once(), 0)
+        self.assertEqual(self.adapter.started, [])
+
+    def test_stale_callback_tuple_is_evidence_only(self):
+        task_id = self.send()
+        self.adapter.start = lambda task: Observation('running', 'native')
+        self.node.dispatch_once()
+        with self.journal.transaction() as db:
+            row = dict(db.execute('SELECT * FROM tasks WHERE id=?', (task_id,)).fetchone())
+        self.assertFalse(self.journal.complete(
+            task_id, row['attempt_id'], 'stale', 'native', operation_id=row['operation_id'],
+            native_identity='native', payload_digest=row['digest'], generation=row['generation'] + 1))
+        self.assertNotIn('artifacts', self.get(task_id))
+        with self.journal.transaction() as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM callback_evidence WHERE task_id=?',
+                                        (task_id,)).fetchone()[0], 1)
+        self.assertTrue(self.journal.complete(
+            task_id, row['attempt_id'], 'answer', 'native', operation_id=row['operation_id'],
+            native_identity='native', payload_digest=row['digest'], generation=row['generation']))
+        self.assertEqual(self.get(task_id)['artifacts'][0]['parts'], [{'text': 'answer'}])
+
+    def test_safe_pre_dispatch_failure_is_the_only_auto_retry(self):
+        calls = []
+        def start(task):
+            calls.append(task['attempt_id'])
+            if len(calls) == 1:
+                return Observation('not_started', dispatch_proof='adapter:no_io',
+                                   retry_disposition='auto_safe')
+            return Observation('completed', 'native-ok', 'answer')
+        self.adapter.start = start
+        task_id = self.send()
+        self.assertEqual(self.node.dispatch_once(), 1)
+        with self.journal.transaction() as db:
+            row = dict(db.execute('SELECT * FROM tasks WHERE id=?', (task_id,)).fetchone())
+        self.assertEqual(row['state'], 'submitted')
+        self.assertEqual(row['retry_disposition'], 'auto_safe')
+        self.assertEqual(self.node.dispatch_once(), 1)
+        self.assertEqual(self.get(task_id)['artifacts'][0]['parts'], [{'text': 'answer'}])
+
+    def test_v2_inflight_migration_is_manual_reconcile(self):
+        path = self.path.with_name('legacy.sqlite')
+        connection = sqlite3.connect(path)
+        connection.executescript('''
+            CREATE TABLE identity (epoch TEXT NOT NULL, profile TEXT NOT NULL);
+            CREATE TABLE grants (
+                sender TEXT NOT NULL, destination TEXT NOT NULL, capability TEXT NOT NULL,
+                PRIMARY KEY (sender, destination, capability));
+            CREATE TABLE tasks (
+                id TEXT PRIMARY KEY, sender TEXT NOT NULL, destination TEXT NOT NULL,
+                operation_id TEXT NOT NULL, digest TEXT NOT NULL, operation TEXT NOT NULL,
+                text TEXT NOT NULL, expires_at INTEGER NOT NULL, state TEXT NOT NULL,
+                attempt INTEGER NOT NULL DEFAULT 0, attempt_id TEXT, attempt_deadline REAL,
+                recovery_after REAL, native_ref TEXT, native_started INTEGER NOT NULL DEFAULT 0,
+                observation_version INTEGER NOT NULL DEFAULT 0, result TEXT, failure TEXT,
+                UNIQUE(sender, destination, operation_id));
+            INSERT INTO identity VALUES ('receiver', 'test/receiver');
+            INSERT INTO tasks VALUES ('legacy-task','alice','test/receiver','legacy-op','digest',
+                'consult','text',1800000100,'working',1,'legacy-attempt',1800000060,
+                1800000005,NULL,1,0,NULL,NULL);
+            PRAGMA user_version=2;
+        ''')
+        connection.commit()
+        connection.close()
+        journal = Journal(path, 'receiver', self.profile, clock=lambda: self.now)
+        with journal.transaction() as db:
+            row = dict(db.execute('SELECT * FROM tasks WHERE id=?', ('legacy-task',)).fetchone())
+        self.assertEqual(row['dispatch_state'], 'unknown')
+        self.assertEqual(row['retry_disposition'], 'manual_reconcile')
+        self.assertEqual(row['generation'], 1)
+        self.assertIsNone(journal.claim('legacy-task', 'legacy-attempt', self.now, lost=True))
 
     def test_http_fixture_commits_before_duplicate_and_serves_result_after_restart(self):
         self.adapter = EchoAdapter()

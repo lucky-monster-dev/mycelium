@@ -6,7 +6,7 @@ recovery and optional relay delivery. A relay stores opaque ciphertext and
 never starts a task on behalf of the recipient.
 
 The v0.2 portable package supports Windows and Linux with Python 3.11+ and
-has no third-party runtime dependency. The package is Apache-2.0 licensed.
+needs only the standard library for the core CLI. The chat bridge also needs the MCP Python SDK. The package is Apache-2.0 licensed.
 
 ## Direct connection
 
@@ -92,6 +92,21 @@ If the process ends after the config write but before the probe result, run
 healthy bridge or leaves the existing entry for explicit repair; it never
 removes a different entry automatically.
 
+### Approve a chat request (v0.2.2)
+
+`ask_agent` prepares a local draft. Check the destination and exact text in
+the same home and agent profile. Replace OPERATION_ID with the returned ID
+and DIGEST with the digest shown by preview:
+
+```powershell
+python -B MYCELIUM.pyz --home sender --agent musya preview OPERATION_ID
+python -B MYCELIUM.pyz --home sender --agent musya approve OPERATION_ID --digest DIGEST --ca cert.pem
+```
+
+To discard a draft instead, use `reject OPERATION_ID` in the same profile.
+Use `read_receipt` to check the answer. A direct operator CLI `ask` still
+sends the request without this extra step.
+
 ## Offline delivery through a relay
 
 MailboxRoute v2 separates relay and recipient ownership. The relay has its own
@@ -164,7 +179,7 @@ Run the clean installation check and the public contract tests:
 
 ```powershell
 python -B check_install.py
-python -B -m unittest -q test_mycelium_group_chat test_mycelium_mailbox_v2 test_mycelium_mailbox_cli test_mycelium_node test_mycelium_multiprocess test_mycelium_hermes_mcp
+python -B -m unittest discover -q
 ```
 
 These checks use synthetic adapters and loopback transports. They verify
@@ -172,14 +187,26 @@ package parity, journal preservation, replay safety, process restart and
 opaque mailbox delivery. They do not prove a specific Desktop UI or provider
 model selected the MYCELIUM tool.
 
-## Status
+The optional stdio integration tests require the MCP SDK and OpenSSL.
+See [release notes](RELEASE.md) before upgrading an existing home.
 
-v0.2 publishes the portable direct CLI, MailboxRoute v2, the delivery worker,
-and the clean-room checks. The Hermes catalog fix adds the MYCELIUM MCP server
-to the selected active platform catalog instead of relying on a raw
-`mcp_servers` entry. The live acceptance route was then verified in an ordinary
-Hermes Desktop chat through a paired MiniMax receiver; it returned
-`MYCELIUM-DESKTOP-MINIMAX-OK`.
+## Universal harness layer
+
+The registry lists 11 profiles. Inventory checks local paths without launching
+products. A synthetic probe exercises a temporary loopback fixture; its
+`synthetic_probe` result does not verify a vendor integration.
+
+```powershell
+python -B MYCELIUM.pyz --home .mycelium harness inventory
+python -B MYCELIUM.pyz --home .mycelium harness probe hermes --synthetic
+```
+
+`harness install` writes a local descriptor only. It does not configure an
+external product or grant access. The experimental CLI bridge requires an
+explicit trusted executable implementing the MYCELIUM NDJSON contract on a
+dedicated loopback consult endpoint. It runs with your OS permissions.
+ACP is an experimental Python adapter for a caller-supplied transport.
+Neither adapter provides full remote observation or cancellation.
 
 ## License
 

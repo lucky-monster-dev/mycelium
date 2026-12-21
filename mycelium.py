@@ -18,6 +18,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import mycelium_enrollment as enrollment
 import mycelium_credentials as credentials
+import mycelium_harness
 from mycelium_hermes import HermesAdapter
 from mycelium_node import MyceliumNode, make_server
 from mycelium_outbox import Outbox, Route
@@ -146,6 +147,14 @@ def receiver(args):
         if not getattr(args, 'mailbox_v2', False) or network:
             raise ValueError('Relay-only mode requires --mailbox-v2 on a paired relay Journal')
         adapter = None
+    elif getattr(args, 'harness', None):
+        if network or enabled or getattr(args, 'mailbox', False) or getattr(args, 'mailbox_v2', False):
+            raise ValueError('--harness is local paired mode; network/group/mailbox modes are separate')
+        exe = getattr(args, 'harness_exe', None)
+        if exe is None or not exe.is_absolute() or not exe.is_file():
+            raise ValueError('--harness requires an existing absolute --harness-exe')
+        from mycelium_backends import StrictCliAdapter
+        adapter = StrictCliAdapter(exe, tuple(args.harness_arg), timeout=10)
     elif args.minimax:
         from mycelium_minimax import MiniMaxAdapter
         if not network:
@@ -221,7 +230,7 @@ def sender(args):
         data = json.loads(args.file.read_text('utf-8'))
         return enrollment.connect(record, data['invite'], data['secret'], args.name,
                                   args.allow + ['status.read'], ca_file=args.ca)
-    if args.cmd in ('status', 'receipt'):
+    if args.cmd in ('status', 'receipt', 'preview', 'reject'):
         # A status check must never finish a pending enrollment or run the outbox.
         if not record.is_file():
             raise ValueError('No pairing here. Run discover to choose an agent.')
@@ -240,6 +249,15 @@ def sender(args):
     route = Route(client, receipt['pairing_id'])
     initialize = Outbox if db.exists() else Outbox.initialize
     box = initialize(db, receipt['pairing_id'], principal=receipt['principal'], route=route)
+    if args.cmd in ('preview', 'reject'):
+        preview = box.preview(args.id)
+        if preview is None:
+            raise ValueError('Unknown local operation for this agent')
+        if args.cmd == 'reject':
+            if box.reject(args.id, f'local:{getpass.getuser()}')['approval_state'] != 'rejected':
+                raise ValueError('Only a prepared operation can be rejected')
+            return box.preview(args.id)
+        return preview
     if args.cmd in ('status', 'receipt'):
         row, task = box.status(args.id)
         if not row:
@@ -274,7 +292,23 @@ def sender(args):
                                     receiver_epoch=receipt['receiver_epoch'], operation_id=operation,
                                     send_grant=box.grant(profile, 'consult'),
                                     read_grant=box.grant(profile, 'status.read'))['operation_id']
+        # Invoking the local ask/first command is the operator's explicit approval
+        # of this exact prepared payload. The actor is only a local audit label;
+        # credentials and provider secrets never enter the approval record.
+        # A direct CLI invocation is the operator's explicit approval. MCP
+        # callers set operator_approved=False and receive a prepared preview.
+        if getattr(args, 'operator_approved', True):
+            if not existing or existing['approval_state'] != 'consumed':
+                box.approve(operation, f'local:{getpass.getuser()}')
+        else:
+            preview = box.preview(operation)
+            return dict(preview, approval_required=preview['approval_state'] == 'prepared')
         print('operation_id:', operation, file=sys.stderr, flush=True)
+    elif args.cmd == 'approve':
+        operation = args.id
+        if not box.get(operation):
+            raise ValueError('Unknown local operation')
+        box.approve(operation, f'local:{getpass.getuser()}', expected_digest=getattr(args, 'digest', None))
     else:
         operation = args.id
         if not box.get(operation):
@@ -336,10 +370,8 @@ ALIAS = re.compile('[a-z0-9][a-z0-9_-]{0,47}')
 
 
 def _result_exit_code(value):
-    unhealthy = {
-        'missing', 'conflict', 'disabled', 'filtered', 'inactive', 'test_failed',
-    }
-    return 1 if isinstance(value, dict) and value.get('state') in unhealthy else 0
+    return int(isinstance(value, dict) and value.get('state') in {
+        'test_failed', 'inactive', 'missing', 'conflict', 'disabled', 'filtered'})
 
 
 def agent_home(home, alias):
@@ -412,9 +444,15 @@ def main(argv=None):
     backend = serve_cmd.add_mutually_exclusive_group(required=True)
     backend.add_argument('--hermes')
     backend.add_argument('--minimax', type=Path, help='Private MiniMax route JSON; requires --network')
+    backend.add_argument('--harness', choices=sorted(mycelium_harness.PROFILE_REGISTRY),
+                         help='Paired local harness profile; requires --harness-exe')
     backend.add_argument('--relay-only', action='store_true',
                          help='Expose only MailboxRoute v2; never accepts or runs native tasks')
     serve_cmd.add_argument('--bind', default='127.0.0.1')
+    serve_cmd.add_argument('--harness-exe', type=Path,
+                           help='Absolute trusted executable for --harness (no shell)')
+    serve_cmd.add_argument('--harness-arg', action='append', default=[],
+                           help='Fixed argument for --harness-exe; repeatable')
     for command in (init, serve_cmd):
         command.add_argument('--group-enabled', action='store_true', default=None,
                              help='Enable dedicated group-turn admission on a network receiver')
@@ -434,6 +472,13 @@ def main(argv=None):
     ask = sub.add_parser('ask')
     ask.add_argument('text')
     ask.add_argument('--request-id', help='Reuse this ID with identical text to resume after a disconnect')
+    approve = sub.add_parser('approve', help='Approve one prepared operation and dispatch it')
+    approve.add_argument('id')
+    approve.add_argument('--digest', help='Require the digest returned by preview')
+    for action in ('preview', 'reject'):
+        draft = sub.add_parser(action, help=action.capitalize() + ' a local draft without sending')
+        draft.add_argument('id')
+        draft.add_argument('--ca', type=Path)
     follow = sub.add_parser('follow')
     follow.add_argument('id')
     status = sub.add_parser('status', help='Check one operation without sending')
@@ -441,8 +486,24 @@ def main(argv=None):
     status.add_argument('id')
     detail.add_argument('id')
     listing = sub.add_parser('discover', help='Check saved agents in this home')
-    for command in (ask, follow, join, status, detail, listing, sub.add_parser('agents'), sub.add_parser('doctor')):
+    for command in (ask, approve, follow, join, status, detail, listing, sub.add_parser('agents'), sub.add_parser('doctor')):
         command.add_argument('--ca', type=Path)
+    harness = sub.add_parser('harness', help='Inspect declarative native harness profiles')
+    harness_sub = harness.add_subparsers(dest='harness_cmd', required=True)
+    harness_sub.add_parser('list', help='List registered harness profiles')
+    harness_doctor = harness_sub.add_parser('doctor', help='Read-only local profile doctor')
+    harness_doctor.add_argument('profile')
+    harness_doctor.add_argument('--root', type=Path,
+                                help='Synthetic HOME used for config-path checks')
+    harness_probe = harness_sub.add_parser('probe', help='Create synthetic conformance evidence')
+    harness_probe.add_argument('profile')
+    harness_probe.add_argument('--root', type=Path)
+    harness_probe.add_argument('--ttl', type=int, default=3600)
+    harness_probe.add_argument('--synthetic', action='store_true', required=True)
+    harness_install = harness_sub.add_parser('install', help='Install a MYCELIUM descriptor under --home')
+    harness_install.add_argument('profile')
+    harness_inventory = harness_sub.add_parser('inventory', help='Stat-only matrix for all profiles')
+    harness_inventory.add_argument('--root', type=Path)
     import mycelium_chat
     import mycelium_group_cli
     import mycelium_hermes_mcp
@@ -452,10 +513,34 @@ def main(argv=None):
     import mycelium_mailbox_cli
     mycelium_mailbox_cli.register(sub)
     args = parser.parse_args(argv)
+    if args.cmd == 'harness':
+        if args.harness_cmd == 'list':
+            return mycelium_harness.list_profiles()
+        if args.harness_cmd == 'inventory':
+            return mycelium_harness.inventory_profiles(root=args.root, state_root=args.home)
+        if args.harness_cmd == 'probe':
+            return mycelium_harness.probe_profile(args.profile, root=args.root, state_root=args.home,
+                                                  ttl=args.ttl, synthetic=args.synthetic)
+        if args.harness_cmd == 'install':
+            return mycelium_harness.install_descriptor(args.profile, args.home)
+        try:
+            return mycelium_harness.doctor_profile(
+                args.profile,
+                root=args.root,
+                state_root=args.home,
+            )
+        except mycelium_harness.UnknownHarnessProfile as error:
+            parser.error(str(error))
     if args.cmd == 'mail':
         args.home = agent_home(args.home, args.agent)
         return mycelium_mailbox_cli.run(args)
     if args.cmd == 'serve':
+        if args.harness and (args.bind != '127.0.0.1' or args.network or args.group_enabled
+                             or args.mailbox or args.mailbox_v2 or set(args.allow or ()) - {'consult'}
+                             or validate_endpoint(args.endpoint).hostname != '127.0.0.1'):
+            parser.error('--harness requires a dedicated loopback consult endpoint')
+        if not args.harness and (args.harness_exe or args.harness_arg):
+            parser.error('--harness-exe and --harness-arg require --harness')
         if args.relay_only != args.mailbox_v2 or (args.relay_only and args.mailbox):
             parser.error('Use --relay-only and --mailbox-v2 together without --mailbox')
         if not args.relay_only and not args.text_only_verified:
@@ -498,7 +583,10 @@ if __name__ == '__main__':
     try:
         value = main()
         if value is not None:
-            print(json.dumps(value, ensure_ascii=False))
+            if isinstance(value, mycelium_harness.HarnessResult):
+                print(mycelium_harness.dumps(value))
+            else:
+                print(json.dumps(value, ensure_ascii=False))
             sys.exit(_result_exit_code(value))
     except KeyboardInterrupt:
         sys.exit(130)

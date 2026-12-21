@@ -158,6 +158,8 @@ class MyceliumMultiprocessTests(unittest.TestCase):
                 operation_id=f'alice-generation:{uuid4()}',
             )
 
+            sender.approve(prepared['operation_id'], 'multiprocess-fixture')
+
             start = context.Event()
             ready = context.Queue()
             results = context.Queue()

@@ -9,6 +9,8 @@ MAX_TEXT_BYTES = 16_384
 MAX_ENVELOPE_BYTES = 65_536
 PROFILE = re.compile(r'[a-z0-9][a-z0-9_-]{0,62}/[a-z0-9][a-z0-9_-]{0,62}\Z')
 EPOCH = re.compile(r'[a-zA-Z0-9_-]{1,96}\Z')
+REQUEST_SCHEMA_VERSION = 'mycelium.request.v1'
+REQUEST_CAPABILITIES = {'message', 'consult', 'group.consult', 'status.read', 'cancel', 'pull'}
 
 
 class RpcError(ValueError):
@@ -19,6 +21,12 @@ class RpcError(ValueError):
 
 def canonical_json(value):
     return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True, allow_nan=False)
+
+
+def task_correlation(row):
+    # Public receipts identify a task, independent of provider attempt changes.
+    fields = ('id', 'sender', 'destination', 'operation_id', 'digest')
+    return hashlib.sha256(canonical_json([row[key] for key in fields]).encode('ascii')).hexdigest()
 
 
 def valid_id(value):
@@ -116,7 +124,10 @@ def parse_envelope(params):
     if not isinstance(metadata, dict) or set(metadata) != {'mycelium'}:
         raise RpcError(-32602, 'MYCELIUM metadata required')
     fields = metadata['mycelium']
-    if not isinstance(fields, dict) or set(fields) != {'destination', 'receiver_epoch', 'operation', 'expires_at'}:
+    required_fields = {'destination', 'receiver_epoch', 'operation', 'expires_at'}
+    optional_fields = {'schema_version', 'kind', 'requested_capabilities', 'payload_digest'}
+    if not isinstance(fields, dict) or not required_fields.issubset(fields) \
+            or set(fields) - required_fields - optional_fields:
         raise RpcError(-32602, 'Invalid MYCELIUM metadata fields')
     if not isinstance(fields['destination'], str) or not PROFILE.fullmatch(fields['destination']):
         raise RpcError(-32602, 'Invalid destination')
@@ -124,6 +135,17 @@ def parse_envelope(params):
         raise RpcError(-32602, 'Invalid receiver epoch')
     if fields['operation'] not in ('message', 'consult') or type(fields['expires_at']) is not int:
         raise RpcError(-32602, 'Invalid operation or expiry')
+    explicit_request = bool(optional_fields & fields.keys())
+    if explicit_request:
+        if (fields.get('schema_version') != REQUEST_SCHEMA_VERSION
+                or fields.get('kind') != fields['operation']):
+            raise RpcError(-32602, 'Invalid MYCELIUM request schema')
+        capabilities = fields.get('requested_capabilities')
+        if (not isinstance(capabilities, list) or not capabilities
+                or any(not isinstance(capability, str) or capability not in REQUEST_CAPABILITIES
+                       for capability in capabilities)
+                or len(set(capabilities)) != len(capabilities)):
+            raise RpcError(-32602, 'Invalid requested capabilities')
     if not 0 < fields['expires_at'] < 2**53:
         raise RpcError(-32602, 'Invalid expiry')
     parts = message['parts']
@@ -136,6 +158,48 @@ def parse_envelope(params):
         valid_text = False
     if not valid_text:
         raise RpcError(-32602, 'Invalid text part')
-    envelope = dict(fields, operation_id=message['messageId'], text=text)
+    envelope = {key: fields[key] for key in required_fields}
+    envelope.update(operation_id=message['messageId'], text=text)
     envelope['digest'] = hashlib.sha256(canonical_json(envelope).encode('ascii')).hexdigest()
+    if explicit_request:
+        request_payload = {
+            'schema_version': fields['schema_version'],
+            'kind': fields['kind'],
+            'operation_id': message['messageId'],
+            'destination': fields['destination'],
+            'expires_at': fields['expires_at'],
+            'text': text,
+            'requested_capabilities': fields['requested_capabilities'],
+        }
+        payload_digest = hashlib.sha256(canonical_json(request_payload).encode('ascii')).hexdigest()
+        if fields.get('payload_digest') != payload_digest:
+            raise RpcError(-32602, 'Payload digest mismatch')
+        envelope.update(schema_version=fields['schema_version'], kind=fields['kind'],
+                        requested_capabilities=fields['requested_capabilities'],
+                        payload_digest=payload_digest)
     return envelope
+
+
+def build_request_fields(*, destination, receiver_epoch, operation, expires_at,
+                         operation_id, text, requested_capabilities=None):
+    """Build optional wire-independent Request fields for a backend mapping."""
+    capabilities = list(requested_capabilities or [operation, 'status.read'])
+    if (not capabilities or any(capability not in REQUEST_CAPABILITIES for capability in capabilities)
+            or len(set(capabilities)) != len(capabilities)):
+        raise ValueError('Unknown or duplicate requested capability')
+    payload = {
+        'schema_version': REQUEST_SCHEMA_VERSION,
+        'kind': operation,
+        'operation_id': operation_id,
+        'destination': destination,
+        'expires_at': expires_at,
+        'text': text,
+        'requested_capabilities': capabilities,
+    }
+    payload['payload_digest'] = hashlib.sha256(canonical_json(payload).encode('ascii')).hexdigest()
+    return {
+        'schema_version': REQUEST_SCHEMA_VERSION,
+        'kind': operation,
+        'requested_capabilities': capabilities,
+        'payload_digest': payload['payload_digest'],
+    }

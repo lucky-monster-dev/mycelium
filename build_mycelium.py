@@ -6,7 +6,7 @@ import zipfile
 
 
 MODULES = ('mycelium', 'mycelium_credentials', 'mycelium_enrollment', 'mycelium_pairing',
-           'mycelium_store', 'mycelium_outbox', 'mycelium_node', 'mycelium_hermes',
+           'mycelium_store', 'mycelium_outbox', 'mycelium_node', 'mycelium_harness', 'mycelium_backends', 'mycelium_hermes',
            'mycelium_protocol', 'mycelium_transport', 'mycelium_pull',
            'mycelium_pull_client', 'mycelium_chat', 'mycelium_group_cli',
            'mycelium_hermes_mcp', 'mycelium_room', 'mycelium_boot', 'mycelium_minimax',

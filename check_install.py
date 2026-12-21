@@ -20,7 +20,7 @@ MODULES = (
     "mycelium_pairing",
     "mycelium_store",
     "mycelium_outbox",
-    "mycelium_node",
+    "mycelium_node", "mycelium_harness", "mycelium_backends",
     "mycelium_hermes",
     "mycelium_protocol",
     "mycelium_transport",

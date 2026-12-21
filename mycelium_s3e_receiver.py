@@ -12,14 +12,14 @@ from uuid import uuid4
 
 from mycelium_node import MyceliumNode
 from mycelium_pairing import PAIRING_SCHEMA, PairingStore
-from mycelium_protocol import (EPOCH, PROFILE, RpcError, is_group_turn, is_reserved_turn,
+from mycelium_protocol import (EPOCH, PROFILE, RpcError, task_correlation, is_group_turn, is_reserved_turn,
                                parse_envelope, parse_group_turn, valid_id)
 from mycelium_store import ATTEMPT_TIMEOUT, MAX_ATTEMPTS, MAX_TASKS, MAX_TTL, RECOVERY_WINDOW, SCHEMA, Journal
 
 
 _APPLICATION = 0x4D595245
 _VERSION = 1
-_SCHEMA = SCHEMA + PAIRING_SCHEMA + ''';
+_RECEIVER_SCHEMA = PAIRING_SCHEMA + ''';
 CREATE TABLE receiver_clock (
     id INTEGER PRIMARY KEY CHECK(id=1), effective REAL NOT NULL, generation INTEGER NOT NULL,
     domain TEXT NOT NULL, elapsed REAL NOT NULL, live INTEGER NOT NULL CHECK(live IN (0,1))
@@ -30,6 +30,24 @@ CREATE TABLE receiver_policy (
 );
 CREATE TABLE operation_proof (task_id TEXT PRIMARY KEY, generation INTEGER NOT NULL);
 '''
+_SCHEMA = SCHEMA + _RECEIVER_SCHEMA
+_LEGACY_SCHEMA = '''
+CREATE TABLE identity (epoch TEXT NOT NULL, profile TEXT NOT NULL);
+CREATE TABLE grants (
+    sender TEXT NOT NULL, destination TEXT NOT NULL, capability TEXT NOT NULL,
+    PRIMARY KEY (sender, destination, capability)
+);
+CREATE TABLE tasks (
+    id TEXT PRIMARY KEY, sender TEXT NOT NULL, destination TEXT NOT NULL,
+    operation_id TEXT NOT NULL, digest TEXT NOT NULL, operation TEXT NOT NULL,
+    text TEXT NOT NULL, expires_at INTEGER NOT NULL, state TEXT NOT NULL,
+    attempt INTEGER NOT NULL DEFAULT 0, attempt_id TEXT, attempt_deadline REAL,
+    recovery_after REAL, native_ref TEXT, native_started INTEGER NOT NULL DEFAULT 0,
+    observation_version INTEGER NOT NULL DEFAULT 0,
+    result TEXT, failure TEXT, UNIQUE(sender, destination, operation_id)
+);
+CREATE INDEX task_schedule ON tasks (state, attempt_deadline);
+''' + _RECEIVER_SCHEMA
 
 
 def _layout(connection):
@@ -37,14 +55,37 @@ def _layout(connection):
         'SELECT type,name,tbl_name,sql FROM sqlite_master ORDER BY type,name')]
 
 
-@lru_cache(maxsize=1)
-def _expected_layout():
+@lru_cache(maxsize=2)
+def _expected_layout(schema=_SCHEMA):
     connection = sqlite3.connect(':memory:')
     try:
-        connection.executescript(_SCHEMA)
+        connection.executescript(schema)
         return _layout(connection)
     finally:
         connection.close()
+
+
+def _upgrade_legacy_layout(connection):
+    definitions = {name: sql for _, name, _, sql in _expected_layout()}
+    columns = [row[1] for row in connection.execute('PRAGMA table_info(tasks)')]
+    quoted = ','.join(columns)
+    connection.execute('DROP INDEX task_schedule')
+    connection.execute('ALTER TABLE tasks RENAME TO tasks_s3e_v1')
+    connection.execute(definitions['tasks'])
+    connection.execute(f'INSERT INTO tasks ({quoted}) SELECT {quoted} FROM tasks_s3e_v1')
+    connection.execute('DROP TABLE tasks_s3e_v1')
+    connection.execute(definitions['task_schedule'])
+    connection.execute(definitions['callback_evidence'])
+    connection.execute('''UPDATE tasks SET generation=attempt,descriptor_digest=digest,native_identity=native_ref,
+        dispatch_state=CASE WHEN state='completed' THEN 'accepted'
+                            WHEN native_ref IS NOT NULL AND state='submitted' THEN 'unknown'
+                            WHEN native_started=1 THEN 'dispatch_entered' ELSE 'not_started' END,
+        retry_disposition=CASE WHEN state NOT IN ('submitted','working','cancel_pending') THEN 'forbidden'
+                               WHEN native_ref IS NOT NULL AND state='submitted' THEN 'manual_reconcile'
+                               WHEN native_started=1 THEN 'same_attempt_observe' ELSE 'auto_safe' END,
+        cancel_disposition=CASE WHEN state='cancel_pending' THEN 'requested' END''')
+    if _layout(connection) != _expected_layout():
+        raise ValueError('Unsupported S3e receiver journal; no migration')
 
 
 def _seconds(value):
@@ -120,12 +161,20 @@ class ReceiverJournal(Journal):
         try:
             connection.execute('BEGIN IMMEDIATE')
             if (connection.execute('PRAGMA application_id').fetchone()[0] != _APPLICATION
-                    or connection.execute('PRAGMA user_version').fetchone()[0] != _VERSION
-                    or _layout(connection) != _expected_layout()):
+                    or connection.execute('PRAGMA user_version').fetchone()[0] != _VERSION):
+                raise ValueError('Unsupported S3e receiver journal; no migration')
+            layout = _layout(connection)
+            legacy = layout != _expected_layout()
+            if legacy and layout != _expected_layout(_LEGACY_SCHEMA):
                 raise ValueError('Unsupported S3e receiver journal; no migration')
             if [tuple(row) for row in connection.execute('SELECT epoch,profile FROM identity')] != [
                     (self.epoch, self.profile)]:
                 raise ValueError('Journal epoch or profile does not match the node identity')
+            if legacy:
+                if self.group_enabled and not connection.execute(
+                        'SELECT group_enabled FROM receiver_policy WHERE id=1').fetchone()[0]:
+                    raise PermissionError('Receiver was not initialized with group mode')
+                _upgrade_legacy_layout(connection)
             yield connection
             connection.commit()
         finally:
@@ -150,7 +199,7 @@ class ReceiverJournal(Journal):
                 sample = None
         if live and (sample is None or sample[0] != domain):
             generation += 1
-            connection.execute("""UPDATE tasks SET state='failed',failure='proof_lost'
+            connection.execute("""UPDATE tasks SET state='failed',failure='proof_lost',retry_disposition='forbidden'
                 WHERE state IN ('submitted','working','cancel_pending')""")
         if sample is None:
             connection.execute('UPDATE receiver_clock SET generation=?,live=0 WHERE id=1', (generation,))
@@ -228,7 +277,7 @@ class ReceiverJournal(Journal):
                                         (row['id'],)).fetchone()
         if sample is not None and generation is not None and generation[0] == sample[2]:
             return True
-        connection.execute("""UPDATE tasks SET state='failed',failure='proof_lost'
+        connection.execute("""UPDATE tasks SET state='failed',failure='proof_lost',retry_disposition='forbidden'
             WHERE id=? AND state IN ('submitted','working','cancel_pending')""", (row['id'],))
         return False
 
@@ -279,10 +328,13 @@ class ReceiverJournal(Journal):
         task_id = str(uuid4())
         state = 'completed' if envelope['operation'] == 'message' else 'submitted'
         connection.execute('''INSERT INTO tasks
-            (id,sender,destination,operation_id,digest,operation,text,expires_at,state)
-            VALUES (?,?,?,?,?,?,?,?,?)''',
+            (id,sender,destination,operation_id,digest,operation,text,expires_at,state,
+             dispatch_state,retry_disposition,descriptor_digest)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)''',
             (task_id, sender, destination, envelope['operation_id'], envelope['digest'], envelope['operation'],
-             envelope['text'], envelope['expires_at'], state))
+             envelope['text'], envelope['expires_at'], state,
+             'accepted' if state == 'completed' else 'not_started',
+             'forbidden' if state == 'completed' else 'auto_safe', envelope['digest']))
         connection.execute('INSERT INTO operation_proof VALUES (?,?)', (task_id, generation))
         return dict(self._task_row(connection, task_id)), effective
 
@@ -329,6 +381,9 @@ class ReceiverJournal(Journal):
             sample = self._clock_sample(connection)
             if not self._proof(connection, row, sample):
                 return None
+            if (row['retry_disposition'] != 'auto_safe' or row['native_started']
+                    or (row['state'] == 'submitted' and row['native_ref'] is not None)):
+                return None
             effective = sample[1]
             if (row['state'] == 'submitted' and row['attempt'] and
                     effective < min(row['recovery_after'], row['expires_at'])):
@@ -345,17 +400,21 @@ class ReceiverJournal(Journal):
             elif row['expires_at'] <= effective:
                 failure = 'deadline_expired'
             if failure is not None:
-                connection.execute("UPDATE tasks SET state='failed',failure=? WHERE id=?", (failure, task_id))
+                connection.execute("""UPDATE tasks SET state='failed',failure=?,retry_disposition='forbidden'
+                    WHERE id=?""", (failure, task_id))
                 return None
             connection.execute('''UPDATE tasks SET attempt=attempt+1,attempt_id=?,attempt_deadline=?,
-                recovery_after=?,native_ref=NULL,native_started=0,observation_version=0,state='working' WHERE id=?''',
+                recovery_after=?,native_ref=NULL,native_identity=NULL,native_started=0,observation_version=0,
+                dispatch_state='not_started',dispatch_proof=NULL,generation=generation+1,state='working' WHERE id=?''',
                 (str(uuid4()), min(effective + ATTEMPT_TIMEOUT, row['expires_at']), effective + RECOVERY_WINDOW, task_id))
             return dict(self._task_row(connection, task_id))
 
     def authorize_start(self, task_id, attempt_id):
         with self.transaction() as connection:
             row = self._task_row(connection, task_id)
-            if not row or row['attempt_id'] != attempt_id or row['state'] != 'working' or row['native_started']:
+            if (not row or row['attempt_id'] != attempt_id or row['state'] != 'working'
+                    or row['native_started'] or row['dispatch_state'] != 'not_started'
+                    or row['retry_disposition'] != 'auto_safe'):
                 return False
             sample = self._clock_sample(connection)
             if not self._proof(connection, row, sample):
@@ -367,59 +426,155 @@ class ReceiverJournal(Journal):
             elif sample[1] >= row['attempt_deadline']:
                 return False
             else:
-                connection.execute('UPDATE tasks SET native_started=1 WHERE id=?', (task_id,))
+                proof = f'journal:authorize_start:{row["generation"]}'
+                connection.execute('''UPDATE tasks SET native_started=1,dispatch_state='dispatch_entered',
+                    dispatch_proof=?,retry_disposition='same_attempt_observe' WHERE id=?''', (proof, task_id))
                 return True
-            connection.execute("UPDATE tasks SET state='failed',failure=? WHERE id=?", (failure, task_id))
+            connection.execute("""UPDATE tasks SET state='failed',failure=?,retry_disposition='forbidden'
+                WHERE id=?""", (failure, task_id))
             return False
 
-    def _callback(self, task_id, attempt_id, outcome, native_ref=None, result=None):
+    def cancel(self, sender, task_id, *, can_cancel_native=True, correlation=None):
         with self.transaction() as connection:
             row = self._task_row(connection, task_id)
-            if (not row or row['attempt_id'] != attempt_id or not row['native_started']
-                    or (native_ref is not None and row['native_ref'] not in (None, native_ref))):
+            if not self._authorized_task(connection, sender, row):
+                return None
+            if correlation is not None and task_correlation(row) != correlation:
+                raise RpcError(-32009, 'Correlation mismatch')
+            if not self.permitted(connection, sender, row['destination'], 'cancel'):
+                raise RpcError(-32050, 'Cancel denied')
+            if row['state'] not in ('submitted', 'working'):
+                return dict(row)
+            if not self._proof(connection, row, self._clock_sample(connection)):
+                return dict(self._task_row(connection, task_id))
+            if row['state'] == 'working' and row['native_started']:
+                if can_cancel_native:
+                    state, disposition, failure = 'cancel_pending', 'requested', None
+                else:
+                    state, disposition, failure = 'canceled', 'unsupported', 'cancel_unsupported'
+            else:
+                state, disposition, failure = 'canceled', 'confirmed', None
+            connection.execute("""UPDATE tasks SET state=?,cancel_disposition=?,failure=?,
+                retry_disposition='forbidden' WHERE id=?""", (state, disposition, failure, task_id))
+            return dict(self._task_row(connection, task_id))
+
+    def _callback(self, task_id, attempt_id, outcome, native_ref=None, result=None, *,
+                  operation_id=None, native_identity=None, payload_digest=None, generation=None,
+                  dispatch_proof=None):
+        with self.transaction() as connection:
+            row = self._task_row(connection, task_id)
+            native_identity = native_identity or native_ref
+            if (not row or attempt_id is None or row['attempt_id'] != attempt_id or not row['native_started']
+                    or (operation_id is not None and row['operation_id'] != operation_id)
+                    or (payload_digest is not None and row['digest'] != payload_digest)
+                    or (generation is not None and row['generation'] != generation)
+                    or (native_ref is not None and row['native_ref'] not in (None, native_ref))
+                    or (native_identity is not None and row['native_identity'] not in (None, native_identity))):
                 return False
             if row['state'] in ('working', 'cancel_pending'):
-                if self._proof(connection, row, self._clock_sample(connection)):
-                    return self._apply_callback(connection, row, outcome, native_ref, result)
+                sample = self._clock_sample(connection)
+                if self._proof(connection, row, sample):
+                    return self._apply_callback(connection, row, outcome, native_ref, native_identity,
+                                                result, dispatch_proof, sample[1])
+            elif row['state'] == 'canceled':
+                return self._record_terminal_callback(connection, row, outcome, native_ref, native_identity,
+                                                      result, 'cancel_fence', self.clock())
             elif row['failure'] != 'proof_lost':
                 return False
             if native_ref is not None and row['native_ref'] is None:
-                connection.execute('UPDATE tasks SET native_ref=? WHERE id=?', (native_ref, task_id))
+                connection.execute('UPDATE tasks SET native_ref=?,native_identity=? WHERE id=?',
+                                   (native_ref, native_identity, task_id))
             return False
 
-    @staticmethod
-    def _apply_callback(connection, row, outcome, native_ref, result):
-        if outcome == 'running':
-            connection.execute('UPDATE tasks SET native_ref=?,observation_version=observation_version+1 WHERE id=?',
-                               (native_ref, row['id']))
-        elif outcome == 'completed':
-            connection.execute("UPDATE tasks SET state='completed',result=?,native_ref=? WHERE id=?",
+    def _record_terminal_callback(self, connection, row, outcome, native_ref, native_identity, result, reason, now):
+        if outcome not in ('completed', 'provider_failed', 'late_result'):
+            return False
+        self._record_evidence(connection, row['id'], row['operation_id'], row['attempt_id'], native_ref,
+                              native_identity, row['digest'], row['generation'], outcome,
+                              result, True, reason, now)
+        if reason == 'cancel_fence' and result is not None:
+            connection.execute('UPDATE tasks SET late_result=?,late_native_ref=? WHERE id=?',
                                (result, native_ref, row['id']))
-        elif outcome == 'provider_failed':
-            state, failure = 'submitted', None
-            if row['state'] == 'cancel_pending':
-                state = 'canceled'
-            elif row['attempt'] >= MAX_ATTEMPTS:
-                state, failure = 'failed', 'attempts_exhausted'
-            connection.execute('UPDATE tasks SET state=?,failure=?,native_ref=?,native_started=0 WHERE id=?',
-                               (state, failure, native_ref, row['id']))
-        elif row['state'] == 'cancel_pending':
-            connection.execute("UPDATE tasks SET state='canceled' WHERE id=?", (row['id'],))
+        return outcome == 'late_result' and reason == 'cancel_fence'
+
+    def _apply_callback(self, connection, row, outcome, native_ref, native_identity, result, dispatch_proof, now):
+        task_id = row['id']
+        if outcome == 'running' and row['state'] == 'cancel_pending':
+            connection.execute('''UPDATE tasks SET native_ref=?,native_identity=?,
+                observation_version=observation_version+1 WHERE id=?''', (native_ref, native_identity, task_id))
+            return True
+        if row['state'] == 'cancel_pending':
+            return self._record_terminal_callback(connection, row, outcome, native_ref, native_identity,
+                                                  result, 'cancel_fence', now)
+        if row['retry_disposition'] == 'manual_reconcile':
+            return self._record_terminal_callback(connection, row, outcome, native_ref, native_identity,
+                                                  result, 'manual_reconcile', now)
+        if outcome == 'running':
+            connection.execute('''UPDATE tasks SET native_ref=?,native_identity=?,dispatch_state='accepted',
+                observation_version=observation_version+1 WHERE id=?''', (native_ref, native_identity, task_id))
+        elif outcome == 'completed':
+            connection.execute("""UPDATE tasks SET state='completed',result=?,native_ref=?,native_identity=?,
+                dispatch_state='accepted',retry_disposition='forbidden',native_started=0 WHERE id=?""",
+                (result, native_ref, native_identity, task_id))
+        elif outcome == 'not_started':
+            if not dispatch_proof or row['dispatch_state'] != 'dispatch_entered' or row['native_ref'] is not None:
+                return False
+            connection.execute("""UPDATE tasks SET state='submitted',native_started=0,
+                dispatch_state='not_started',dispatch_proof=?,retry_disposition='auto_safe',
+                recovery_after=?,attempt_deadline=NULL WHERE id=?""", (dispatch_proof, now, task_id))
+        elif outcome == 'deferred' and now < row['attempt_deadline']:
+            connection.execute("""UPDATE tasks SET dispatch_state=CASE WHEN dispatch_state='accepted'
+                THEN 'accepted' ELSE 'dispatched' END,native_ref=COALESCE(native_ref,?),
+                native_identity=COALESCE(native_identity,?) WHERE id=?""", (native_ref, native_identity, task_id))
+        elif outcome in ('unknown', 'provider_failed', 'deferred'):
+            connection.execute("""UPDATE tasks SET dispatch_state='unknown',dispatch_proof=COALESCE(?,dispatch_proof),
+                retry_disposition='manual_reconcile',native_ref=COALESCE(native_ref,?),
+                native_identity=COALESCE(native_identity,?) WHERE id=?""",
+                (dispatch_proof, native_ref, native_identity, task_id))
         else:
             return False
         return True
 
-    def record_native(self, task_id, attempt_id, native_ref):
-        return self._callback(task_id, attempt_id, 'running', native_ref)
+    def record_native(self, task_id, attempt_id, native_ref, **kwargs):
+        return self._callback(task_id, attempt_id, 'running', native_ref, **kwargs)
 
-    def provider_failed(self, task_id, attempt_id, native_ref):
-        return self._callback(task_id, attempt_id, 'provider_failed', native_ref)
+    def provider_failed(self, task_id, attempt_id, native_ref, **kwargs):
+        return self._callback(task_id, attempt_id, 'provider_failed', native_ref, **kwargs)
 
-    def complete(self, task_id, attempt_id, result, native_ref):
-        return self._callback(task_id, attempt_id, 'completed', native_ref, result)
+    def complete(self, task_id, attempt_id, result, native_ref, **kwargs):
+        return self._callback(task_id, attempt_id, 'completed', native_ref, result, **kwargs)
+
+    def record_unknown(self, task_id, attempt_id, *, callback_state='unknown', **kwargs):
+        return self._callback(task_id, attempt_id, 'unknown', **kwargs)
+
+    def record_deferred(self, task_id, attempt_id, **kwargs):
+        return self._callback(task_id, attempt_id, 'deferred', **kwargs)
+
+    def pre_dispatch_retry(self, task_id, attempt_id, proof, **kwargs):
+        return self._callback(task_id, attempt_id, 'not_started', dispatch_proof=proof, **kwargs)
+
+    def record_late_result(self, task_id, attempt_id, result, native_ref, **kwargs):
+        return self._callback(task_id, attempt_id, 'late_result', native_ref, result, **kwargs)
 
     def confirm_cancel(self, task_id, attempt_id):
-        return self._callback(task_id, attempt_id, 'canceled')
+        return self._finish_cancel(task_id, attempt_id, 'confirmed')
+
+    def cancel_unknown(self, task_id, attempt_id, disposition='unknown'):
+        if disposition not in ('unknown', 'unsupported'):
+            raise ValueError('Invalid cancellation disposition')
+        return self._finish_cancel(task_id, attempt_id, disposition)
+
+    def _finish_cancel(self, task_id, attempt_id, disposition):
+        with self.transaction() as connection:
+            row = self._task_row(connection, task_id)
+            if not row or row['attempt_id'] != attempt_id or row['state'] != 'cancel_pending':
+                return False
+            if not self._proof(connection, row, self._clock_sample(connection)):
+                return False
+            failure = None if disposition == 'confirmed' else 'cancel_' + disposition
+            connection.execute("""UPDATE tasks SET state='canceled',cancel_disposition=?,failure=?
+                WHERE id=?""", (disposition, failure, task_id))
+            return True
 
 
 class ReceiverNode(MyceliumNode):
