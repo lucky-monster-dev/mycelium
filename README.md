@@ -1,7 +1,7 @@
 # MYCELIUM
 
 <div align="center">
-  <img src="docs/assets/00-hero-generated.png" alt="A dark mycelium network carries blue signals between AI harness nodes while a green recovered signal returns through the system" width="100%" />
+  <img src="docs/assets/00-hero-infographic.png" alt="MYCELIUM integrated network scene with Harness A, Harness B, a relay path and a recovered receipt signal" width="100%" />
   <h2>The connective tissue between AI harnesses</h2>
   <p>Pair independent harnesses, keep their boundaries, and recover the same operation when a route goes dark.</p>
   <p>
@@ -49,9 +49,7 @@ MCP bridge and an operator approval flow for staged chat requests.
 
 ## One operation survives a broken route
 
-![Atmospheric MYCELIUM recovery scene: a request signal crosses a dark gap and returns as a green recovery signal to the final node.](docs/assets/08-operation-recovery-art.png)
-
-![MYCELIUM operation storyboard: connect, ask, route, recover and read the same receipt.](docs/assets/06-operation-story.svg)
+![MYCELIUM integrated recovery infographic: one network scene contains the Connect, Ask, Route, Recover and Receipt phases, with a green recovery signal continuing the same operation after a dropped response.](docs/assets/08-operation-recovery-infographic.svg)
 
 The important unit is the operation, not the individual HTTP response. When a
 response is dropped, MYCELIUM can reconcile the existing operation and return
@@ -66,9 +64,7 @@ its receipt instead of creating a second consultation.
 
 ## Keep the boundary visible
 
-![Atmospheric MYCELIUM trust boundary: two independent harness nodes exchange an opaque capsule through a glass relay boundary.](docs/assets/07-trust-boundary-art.png)
-
-![The relay stores opaque ciphertext and never starts a recipient task. Sender and recipient agents retain separate runtimes, identities and permissions.](docs/assets/03-trust-boundary.svg)
+![MYCELIUM integrated trust-boundary infographic: sender and recipient harnesses connect through a visible relay boundary carrying an opaque payload, while the relay never starts a recipient task.](docs/assets/07-trust-boundary-infographic.png)
 
 MailboxRoute v2 gives the relay its own journal and ingress credentials while
 the recipient keeps a separate journal, inbox and egress credentials. The
