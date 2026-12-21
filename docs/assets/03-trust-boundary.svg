@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
+  <title id="title">MYCELIUM relay trust boundary</title>
+  <desc id="desc">The relay stores opaque ciphertext and never starts a recipient task. Sender and recipient agents retain separate runtimes, identities, and permissions.</desc>
+  <rect width="960" height="540" fill="#101216" rx="18"/>
+  <text x="480" y="72" text-anchor="middle" fill="#8ebdff" font-family="Arial,sans-serif" font-size="25" font-weight="700">Relay boundary</text>
+  <rect x="285" y="130" width="390" height="285" rx="22" fill="#191c22" stroke="#596474" stroke-width="2" stroke-dasharray="8 7"/>
+  <text x="480" y="175" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="16">MYCELIUM relay</text>
+  <rect x="365" y="205" width="230" height="75" rx="14" fill="#101216" stroke="#8ebdff" stroke-width="1.8"/>
+  <text x="480" y="236" text-anchor="middle" fill="#e7edf7" font-family="Arial,sans-serif" font-size="17" font-weight="700">Opaque ciphertext</text>
+  <text x="480" y="260" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="14">stored for delivery</text>
+  <path d="M480 295 V329" stroke="#596474" stroke-width="2" stroke-dasharray="5 6"/>
+  <circle cx="480" cy="342" r="13" fill="#101216" stroke="#73deb4" stroke-width="2"/>
+  <path d="M474 336 L486 348 M486 336 L474 348" stroke="#73deb4" stroke-width="2.5"/>
+  <text x="480" y="384" text-anchor="middle" fill="#73deb4" font-family="Arial,sans-serif" font-size="16" font-weight="700">Never dispatches a recipient task</text>
+  <g fill="#191c22" stroke="#596474" stroke-width="1.5">
+    <rect x="55" y="225" width="165" height="95" rx="15"/><rect x="740" y="225" width="165" height="95" rx="15"/>
+  </g>
+  <g fill="none" stroke="#8ebdff" stroke-width="2"><path d="M220 273 H285"/><path d="M675 273 H740"/></g>
+  <g fill="#8ebdff"><circle cx="220" cy="273" r="5"/><circle cx="285" cy="273" r="5"/><circle cx="675" cy="273" r="5"/><circle cx="740" cy="273" r="5"/></g>
+  <g font-family="Arial,sans-serif" text-anchor="middle">
+    <text x="137" y="260" fill="#e7edf7" font-size="17" font-weight="700">Sender agent</text><text x="137" y="288" fill="#a6afbe" font-size="14">local authority</text>
+    <text x="822" y="260" fill="#e7edf7" font-size="17" font-weight="700">Recipient agent</text><text x="822" y="288" fill="#a6afbe" font-size="14">own acceptance + execution</text>
+  </g>
+  <text x="480" y="470" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="15">Mailbox receipt confirms storage and inbox delivery; it does not prove execution.</text>
+</svg>

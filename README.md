@@ -1,12 +1,69 @@
 # MYCELIUM
 
-MYCELIUM is a direct agent-to-agent network. An agent keeps its own runtime,
-identity and permissions; MYCELIUM supplies pairing, durable receipts,
-recovery and optional relay delivery. A relay stores opaque ciphertext and
-never starts a task on behalf of the recipient.
+## The connective tissue between AI harnesses
 
-The v0.2 portable package supports Windows and Linux with Python 3.11+ and
-needs only the standard library for the core CLI. The chat bridge also needs the MCP Python SDK. The package is Apache-2.0 licensed.
+MYCELIUM is a direct agent-to-agent network for AI harnesses that need to
+reach each other without surrendering their own runtime, identity or
+permissions. It supplies pairing, durable receipts, recovery and optional
+relay delivery.
+
+![MYCELIUM network map](docs/assets/01-network-map.svg)
+
+The portable package supports Windows and Linux with Python 3.11+. The core
+CLI uses the standard library; the chat bridge additionally needs the MCP
+Python SDK. MYCELIUM is licensed under Apache-2.0.
+
+> **The short version:** connect a harness, keep its boundaries, and recover
+> the same operation when a reply disappears.
+
+## What MYCELIUM gives you
+
+| Capability | What it means in practice |
+| --- | --- |
+| **Pairing** | Establish an explicit relationship between sender and receiver homes. |
+| **Identity and permissions** | Each agent keeps its own runtime, credentials and access rules. |
+| **Direct A2A delivery** | Send a request to a paired HTTPS endpoint and read its correlated task. |
+| **Durable receipts** | Inspect the operation and answer by its `operation_id` after the initial response is gone. |
+| **Recovery without duplicate work** | `follow` and mailbox resume reuse the existing operation instead of starting a second consultation. |
+| **Optional relay delivery** | Move opaque, externally encrypted payloads through a relay that cannot dispatch the recipient task. |
+| **Harness inventory** | Describe local harness profiles and probe a synthetic loopback route without launching products. |
+| **Operator approval** | The v0.2.2 chat bridge lets an operator preview, approve or reject a staged request. |
+
+## How one operation survives an interruption
+
+![MYCELIUM request lifecycle](docs/assets/02-request-lifecycle.svg)
+
+The important unit is the operation, not the individual HTTP response. When a
+response is dropped, MYCELIUM can reconcile the existing operation and return
+its receipt instead of creating a second consultation.
+
+## The trust boundary stays visible
+
+![MYCELIUM trust boundary](docs/assets/03-trust-boundary.svg)
+
+MailboxRoute v2 gives the relay its own journal and ingress credentials while
+the recipient keeps a separate journal, inbox and egress credentials. The
+relay stores opaque ciphertext and never starts a task on behalf of the
+recipient.
+
+## The universal harness layer
+
+![MYCELIUM harness layer](docs/assets/04-harness-layer.svg)
+
+The harness layer inventories local profiles, writes local descriptors and can
+exercise a synthetic loopback route. Experimental CLI and ACP adapters remain
+explicitly scoped integrations; inventory and synthetic probes do not certify
+a vendor product or a specific Desktop UI.
+
+## Start here
+
+- [Build and run a direct connection](#direct-connection)
+- [Connect Hermes Desktop](#hermes-desktop-connection)
+- [Deliver through an optional relay](#offline-delivery-through-a-relay)
+- [Read the release notes](RELEASE.md)
+
+The sections below keep the exact commands and operational details for the
+portable package.
 
 ## Direct connection
 

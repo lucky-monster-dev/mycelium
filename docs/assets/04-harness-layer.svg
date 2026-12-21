@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
+  <title id="title">MYCELIUM harness layer</title>
+  <desc id="desc">The harness layer provides inventory, local descriptors, synthetic probes, and experimental adapters. Synthetic probes do not verify vendor integrations.</desc>
+  <rect width="960" height="540" fill="#101216" rx="18"/>
+  <text x="480" y="66" text-anchor="middle" fill="#8ebdff" font-family="Arial,sans-serif" font-size="25" font-weight="700">MYCELIUM harness layer</text>
+  <text x="480" y="95" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="15">Local inventory and connection aids around independent products</text>
+  <rect x="60" y="135" width="840" height="275" rx="20" fill="#191c22" stroke="#596474" stroke-width="1.5"/>
+  <g fill="none" stroke="#596474" stroke-width="2"><path d="M240 275 H285"/><path d="M440 275 H485"/><path d="M640 275 H685"/></g>
+  <g fill="#8ebdff"><circle cx="240" cy="275" r="5"/><circle cx="285" cy="275" r="5"/><circle cx="440" cy="275" r="5"/><circle cx="485" cy="275" r="5"/><circle cx="640" cy="275" r="5"/><circle cx="685" cy="275" r="5"/></g>
+  <g fill="#101216" stroke="#596474" stroke-width="1.5">
+    <rect x="85" y="220" width="155" height="110" rx="15"/><rect x="285" y="220" width="155" height="110" rx="15"/>
+    <rect x="485" y="220" width="155" height="110" rx="15"/><rect x="685" y="220" width="190" height="110" rx="15" stroke="#73deb4"/>
+  </g>
+  <g font-family="Arial,sans-serif" text-anchor="middle">
+    <text x="162" y="258" fill="#e7edf7" font-size="17" font-weight="700">Inventory</text><text x="162" y="284" fill="#a6afbe" font-size="13">checks local paths</text><text x="162" y="305" fill="#a6afbe" font-size="13">without launching apps</text>
+    <text x="362" y="258" fill="#e7edf7" font-size="17" font-weight="700">Descriptor</text><text x="362" y="284" fill="#a6afbe" font-size="13">local setup record</text><text x="362" y="305" fill="#a6afbe" font-size="13">does not grant access</text>
+    <text x="562" y="258" fill="#e7edf7" font-size="17" font-weight="700">Synthetic probe</text><text x="562" y="284" fill="#a6afbe" font-size="13">temporary loopback</text><text x="562" y="305" fill="#a6afbe" font-size="13">fixture, MYCELIUM local</text>
+    <text x="780" y="258" fill="#73deb4" font-size="17" font-weight="700">Experimental adapters</text><text x="780" y="284" fill="#a6afbe" font-size="13">strict CLI / ACP</text><text x="780" y="305" fill="#a6afbe" font-size="13">start-only integrations</text>
+  </g>
+  <rect x="115" y="440" width="730" height="55" rx="12" fill="#191c22" stroke="#73deb4" stroke-width="1.5"/>
+  <text x="480" y="474" text-anchor="middle" fill="#73deb4" font-family="Arial,sans-serif" font-size="16" font-weight="700">Synthetic checks exercise MYCELIUM locally; they do not verify vendor products.</text>
+</svg>
