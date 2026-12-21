@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
+  <title id="title">MYCELIUM capabilities</title>
+  <desc id="desc">Six capability cards connected by a branching network: Pairing, Identity, Direct A2A, Durable receipts, Recovery, and Optional relay.</desc>
+  <rect width="960" height="540" rx="18" fill="#101216"/>
+  <text x="480" y="58" text-anchor="middle" fill="#8ebdff" font-family="Arial,sans-serif" font-size="25" font-weight="700">MYCELIUM capabilities</text>
+  <text x="480" y="84" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="14">A small set of connection and operation primitives</text>
+  <g fill="none" stroke="#596474" stroke-width="1.5" opacity=".8">
+    <path d="M480 270 C410 225 330 170 200 170 M480 270 C480 220 480 190 480 170 M480 270 C550 225 630 170 760 170"/>
+    <path d="M480 270 C410 315 330 370 200 370 M480 270 C480 320 480 350 480 370 M480 270 C550 315 630 370 760 370"/>
+  </g>
+  <g fill="#8ebdff">
+    <circle cx="480" cy="270" r="5"/>
+    <circle cx="200" cy="170" r="4"/><circle cx="480" cy="170" r="4"/><circle cx="760" cy="170" r="4"/>
+    <circle cx="200" cy="370" r="4"/><circle cx="480" cy="370" r="4"/><circle cx="760" cy="370" r="4"/>
+  </g>
+  <g fill="#191c22" stroke="#596474" stroke-width="1.5">
+    <rect x="70" y="128" width="260" height="84" rx="15"/>
+    <rect x="350" y="128" width="260" height="84" rx="15"/>
+    <rect x="630" y="128" width="260" height="84" rx="15"/>
+    <rect x="70" y="328" width="260" height="84" rx="15"/>
+    <rect x="350" y="328" width="260" height="84" rx="15" stroke="#73deb4"/>
+    <rect x="630" y="328" width="260" height="84" rx="15" stroke="#8ebdff"/>
+  </g>
+  <g font-family="Arial,sans-serif" text-anchor="middle">
+    <text x="200" y="162" fill="#e7edf7" font-size="18" font-weight="700">Pairing</text>
+    <text x="200" y="187" fill="#a6afbe" font-size="13">explicit relationship</text>
+    <text x="480" y="162" fill="#e7edf7" font-size="18" font-weight="700">Identity</text>
+    <text x="480" y="187" fill="#a6afbe" font-size="13">local runtime + rights</text>
+    <text x="760" y="162" fill="#e7edf7" font-size="18" font-weight="700">Direct A2A</text>
+    <text x="760" y="187" fill="#a6afbe" font-size="13">paired HTTPS delivery</text>
+    <text x="200" y="362" fill="#e7edf7" font-size="18" font-weight="700">Durable receipts</text>
+    <text x="200" y="387" fill="#a6afbe" font-size="13">correlated operation trail</text>
+    <text x="480" y="362" fill="#73deb4" font-size="18" font-weight="700">Recovery</text>
+    <text x="480" y="387" fill="#a6afbe" font-size="13">same operation, no duplicate task</text>
+    <text x="760" y="362" fill="#e7edf7" font-size="18" font-weight="700">Optional relay</text>
+    <text x="760" y="387" fill="#a6afbe" font-size="13">opaque mailbox delivery</text>
+  </g>
+  <text x="480" y="470" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="14">Independent agents retain their own runtime and permissions.</text>
+</svg>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
+  <title id="title">MYCELIUM operation story</title>
+  <desc id="desc">Five scenes follow connect, ask, route, recover, and receipt along one branching network line. A green signal returns at the final receipt.</desc>
+  <rect width="960" height="540" rx="18" fill="#101216"/>
+  <text x="480" y="58" text-anchor="middle" fill="#8ebdff" font-family="Arial,sans-serif" font-size="25" font-weight="700">One operation, five scenes</text>
+  <text x="480" y="84" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="14">A branching path carries the request and its return signal</text>
+  <g fill="none" stroke="#596474" stroke-width="2">
+    <path d="M94 272 C170 272 190 190 280 190 S395 272 480 272 S590 350 680 350 S795 272 866 272"/>
+    <path d="M280 190 C320 140 360 142 395 160 M480 272 C505 220 548 207 585 210 M680 350 C710 404 755 406 792 390" stroke-width="1.5" opacity=".8"/>
+    <path d="M805 290 C830 285 845 278 866 272" stroke="#73deb4" stroke-width="3"/>
+  </g>
+  <g fill="#191c22" stroke="#596474" stroke-width="1.5">
+    <rect x="42" y="125" width="150" height="90" rx="14"/><rect x="205" y="85" width="150" height="90" rx="14"/><rect x="405" y="330" width="150" height="90" rx="14"/><rect x="605" y="125" width="150" height="90" rx="14"/><rect x="768" y="330" width="150" height="90" rx="14" stroke="#73deb4"/>
+  </g>
+  <g fill="#8ebdff">
+    <circle cx="94" cy="272" r="6"/><circle cx="280" cy="190" r="6"/><circle cx="480" cy="272" r="6"/><circle cx="680" cy="350" r="6"/><circle cx="866" cy="272" r="7" fill="#73deb4"/>
+    <circle cx="395" cy="160" r="4"/><circle cx="585" cy="210" r="4"/><circle cx="792" cy="390" r="4"/>
+  </g>
+  <g font-family="Arial,sans-serif" text-anchor="middle">
+    <text x="117" y="160" fill="#8ebdff" font-size="12" font-weight="700" letter-spacing="1">01</text><text x="117" y="185" fill="#e7edf7" font-size="17" font-weight="700">connect</text>
+    <text x="280" y="120" fill="#8ebdff" font-size="12" font-weight="700" letter-spacing="1">02</text><text x="280" y="145" fill="#e7edf7" font-size="17" font-weight="700">ask</text>
+    <text x="480" y="365" fill="#8ebdff" font-size="12" font-weight="700" letter-spacing="1">03</text><text x="480" y="390" fill="#e7edf7" font-size="17" font-weight="700">route</text>
+    <text x="680" y="160" fill="#8ebdff" font-size="12" font-weight="700" letter-spacing="1">04</text><text x="680" y="185" fill="#e7edf7" font-size="17" font-weight="700">recover</text>
+    <text x="843" y="365" fill="#73deb4" font-size="12" font-weight="700" letter-spacing="1">05</text><text x="843" y="390" fill="#73deb4" font-size="17" font-weight="700">receipt</text>
+  </g>
+  <text x="480" y="478" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="14">The receipt closes the visible path; it does not claim task execution.</text>
+</svg>

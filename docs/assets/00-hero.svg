@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">MYCELIUM network hero</title>
+  <desc id="desc">A dark network of independent AI harness nodes connected by branching blue filaments, with a green recovered signal returning to the central MYCELIUM hub.</desc>
+  <rect width="1200" height="520" fill="#101216" rx="24"/>
+  <g opacity=".28" stroke="#596474" stroke-width="1">
+    <path d="M0 104H1200M0 208H1200M0 312H1200M0 416H1200"/>
+    <path d="M120 0V520M240 0V520M360 0V520M480 0V520M600 0V520M720 0V520M840 0V520M960 0V520M1080 0V520"/>
+  </g>
+  <g fill="none" stroke-linecap="round">
+    <path d="M125 120 C255 120 290 210 430 245 S570 255 600 260" stroke="#596474" stroke-width="2"/>
+    <path d="M125 400 C255 400 290 310 430 275 S570 265 600 260" stroke="#596474" stroke-width="2"/>
+    <path d="M600 260 C700 245 780 132 920 120" stroke="#596474" stroke-width="2"/>
+    <path d="M600 260 C700 275 780 388 920 400" stroke="#596474" stroke-width="2"/>
+    <path d="M600 260 C685 260 730 260 820 260" stroke="#8ebdff" stroke-width="3" stroke-dasharray="8 10"/>
+    <path d="M820 260 C760 330 705 365 600 260" stroke="#73deb4" stroke-width="3" stroke-dasharray="5 9"/>
+  </g>
+  <g fill="#8ebdff">
+    <circle cx="125" cy="120" r="7"/><circle cx="125" cy="400" r="7"/>
+    <circle cx="920" cy="120" r="7"/><circle cx="920" cy="400" r="7"/>
+    <circle cx="820" cy="260" r="7" fill="#73deb4"/>
+  </g>
+  <g fill="#191c22" stroke="#596474" stroke-width="1.5">
+    <rect x="55" y="78" width="190" height="86" rx="16"/><rect x="55" y="358" width="190" height="86" rx="16"/>
+    <rect x="865" y="78" width="245" height="86" rx="16"/><rect x="865" y="358" width="245" height="86" rx="16"/>
+  </g>
+  <g font-family="Arial,sans-serif">
+    <text x="80" y="113" fill="#e7edf7" font-size="18" font-weight="700">Independent harness</text>
+    <text x="80" y="139" fill="#a6afbe" font-size="14">own runtime · own rights</text>
+    <text x="80" y="393" fill="#e7edf7" font-size="18" font-weight="700">Hermes profile</text>
+    <text x="80" y="419" fill="#a6afbe" font-size="14">local bridge · explicit pairing</text>
+    <text x="890" y="113" fill="#e7edf7" font-size="18" font-weight="700">Recipient harness</text>
+    <text x="890" y="139" fill="#a6afbe" font-size="14">accepts and executes locally</text>
+    <text x="890" y="393" fill="#e7edf7" font-size="18" font-weight="700">Recovered receipt</text>
+    <text x="890" y="419" fill="#73deb4" font-size="14">same operation · no duplicate task</text>
+  </g>
+  <circle cx="600" cy="260" r="82" fill="#191c22" stroke="#8ebdff" stroke-width="2"/>
+  <circle cx="600" cy="260" r="56" fill="#101216" stroke="#73deb4" stroke-width="1.5" stroke-dasharray="4 8"/>
+  <text x="600" y="256" text-anchor="middle" fill="#8ebdff" font-family="Arial,sans-serif" font-size="28" font-weight="700">MYCELIUM</text>
+  <text x="600" y="283" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="14">pair · route · recover</text>
+  <text x="600" y="45" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="16" letter-spacing="3">THE CONNECTIVE TISSUE BETWEEN AI HARNESSES</text>
+</svg>
