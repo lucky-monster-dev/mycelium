@@ -1,4 +1,14 @@
-# MYCELIUM diagrams
+# MYCELIUM visual assets
+
+The PNG scenes carry the atmosphere of the MYCELIUM world. The SVGs underneath them keep the product story exact: labels, arrows, boundaries and operation states stay readable on GitHub. Together they form the page's visual language instead of asking one asset to do both jobs.
+
+## Generated scenes
+
+- `00-hero-generated.png` — Hero image: a dark mycelium network with blue harness signals and a green recovered path.
+- `07-trust-boundary-art.png` — Trust-boundary scene: independent harness nodes exchange an opaque capsule through a relay boundary.
+- `08-operation-recovery-art.png` — Operation scene: a request crosses a dark route gap and returns as a green recovery signal.
+
+## Explanatory diagrams
 
 These self-contained SVGs are sized for GitHub Markdown and use the MYCELIUM dark palette. Place the matching image in the relevant section of the public README or release documentation.
 
