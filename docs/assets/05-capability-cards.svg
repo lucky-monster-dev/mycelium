@@ -1,39 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
-  <title id="title">MYCELIUM capabilities</title>
-  <desc id="desc">Six capability cards connected by a branching network: Pairing, Identity, Direct A2A, Durable receipts, Recovery, and Optional relay.</desc>
-  <rect width="960" height="540" rx="18" fill="#101216"/>
-  <text x="480" y="58" text-anchor="middle" fill="#8ebdff" font-family="Arial,sans-serif" font-size="25" font-weight="700">MYCELIUM capabilities</text>
-  <text x="480" y="84" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="14">A small set of connection and operation primitives</text>
-  <g fill="none" stroke="#596474" stroke-width="1.5" opacity=".8">
-    <path d="M480 270 C410 225 330 170 200 170 M480 270 C480 220 480 190 480 170 M480 270 C550 225 630 170 760 170"/>
-    <path d="M480 270 C410 315 330 370 200 370 M480 270 C480 320 480 350 480 370 M480 270 C550 315 630 370 760 370"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="620" viewBox="0 0 1100 620" role="img" aria-labelledby="title desc">
+  <title id="title">MYCELIUM capability constellation</title>
+  <desc id="desc">Six capability labels orbit a luminous MYCELIUM core: pairing, identity, direct A2A, durable receipts, recovery and optional relay.</desc>
+  <defs>
+    <radialGradient id="ground" cx="50%" cy="50%" r="78%"><stop offset="0" stop-color="#182332"/><stop offset="1" stop-color="#0c0f14"/></radialGradient>
+    <radialGradient id="core" cx="42%" cy="36%" r="70%"><stop offset="0" stop-color="#2c5478"/><stop offset=".55" stop-color="#14283a"/><stop offset="1" stop-color="#0a1119"/></radialGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9bc8ff" stop-opacity=".2"/><stop offset=".5" stop-color="#8ebdff"/><stop offset="1" stop-color="#5e8fd4" stop-opacity=".25"/></linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <rect width="1100" height="620" rx="24" fill="#0c0f14"/>
+  <rect width="1100" height="620" rx="24" fill="url(#ground)"/>
+  <ellipse cx="550" cy="312" rx="190" ry="150" fill="#70aaff" opacity=".1" filter="url(#soft)"/>
+  <g fill="none" stroke-linecap="round">
+    <g stroke="#8ebdff" stroke-opacity=".16" stroke-width="12" filter="url(#soft)">
+      <path d="M480 290C405 246 332 156 232 132"/><path d="M620 290C695 246 768 156 868 132"/>
+      <path d="M480 330C388 378 320 470 218 494"/><path d="M620 330C712 378 780 470 882 494"/>
+      <path d="M550 250V110"/><path d="M550 374V512"/>
+    </g>
+    <g stroke="url(#line)" stroke-width="2.3">
+      <path d="M480 290C405 246 332 156 232 132"/><path d="M620 290C695 246 768 156 868 132"/>
+      <path d="M480 330C388 378 320 470 218 494"/><path d="M620 330C712 378 780 470 882 494"/>
+      <path d="M550 250V110"/><path d="M550 374V512"/>
+      <path d="M232 132C315 212 362 250 480 290" stroke-opacity=".55"/><path d="M868 132C785 212 738 250 620 290" stroke-opacity=".55"/>
+    </g>
   </g>
-  <g fill="#8ebdff">
-    <circle cx="480" cy="270" r="5"/>
-    <circle cx="200" cy="170" r="4"/><circle cx="480" cy="170" r="4"/><circle cx="760" cy="170" r="4"/>
-    <circle cx="200" cy="370" r="4"/><circle cx="480" cy="370" r="4"/><circle cx="760" cy="370" r="4"/>
+  <g fill="#101722" stroke="#8ebdff" stroke-width="2" filter="url(#glow)">
+    <circle cx="232" cy="132" r="12"/><circle cx="868" cy="132" r="12"/><circle cx="218" cy="494" r="12"/><circle cx="882" cy="494" r="12"/>
+    <circle cx="550" cy="110" r="12"/><circle cx="550" cy="512" r="12"/>
   </g>
-  <g fill="#191c22" stroke="#596474" stroke-width="1.5">
-    <rect x="70" y="128" width="260" height="84" rx="15"/>
-    <rect x="350" y="128" width="260" height="84" rx="15"/>
-    <rect x="630" y="128" width="260" height="84" rx="15"/>
-    <rect x="70" y="328" width="260" height="84" rx="15"/>
-    <rect x="350" y="328" width="260" height="84" rx="15" stroke="#73deb4"/>
-    <rect x="630" y="328" width="260" height="84" rx="15" stroke="#8ebdff"/>
+  <g fill="#191f29" stroke="#596474" stroke-width="1.5">
+    <rect x="46" y="86" width="278" height="88" rx="18"/><rect x="776" y="86" width="278" height="88" rx="18"/>
+    <rect x="36" y="450" width="300" height="88" rx="18"/><rect x="764" y="450" width="300" height="88" rx="18"/>
+    <rect x="390" y="38" width="320" height="76" rx="18"/><rect x="390" y="506" width="320" height="76" rx="18"/>
   </g>
-  <g font-family="Arial,sans-serif" text-anchor="middle">
-    <text x="200" y="162" fill="#e7edf7" font-size="18" font-weight="700">Pairing</text>
-    <text x="200" y="187" fill="#a6afbe" font-size="13">explicit relationship</text>
-    <text x="480" y="162" fill="#e7edf7" font-size="18" font-weight="700">Identity</text>
-    <text x="480" y="187" fill="#a6afbe" font-size="13">local runtime + rights</text>
-    <text x="760" y="162" fill="#e7edf7" font-size="18" font-weight="700">Direct A2A</text>
-    <text x="760" y="187" fill="#a6afbe" font-size="13">paired HTTPS delivery</text>
-    <text x="200" y="362" fill="#e7edf7" font-size="18" font-weight="700">Durable receipts</text>
-    <text x="200" y="387" fill="#a6afbe" font-size="13">correlated operation trail</text>
-    <text x="480" y="362" fill="#73deb4" font-size="18" font-weight="700">Recovery</text>
-    <text x="480" y="387" fill="#a6afbe" font-size="13">same operation, no duplicate task</text>
-    <text x="760" y="362" fill="#e7edf7" font-size="18" font-weight="700">Optional relay</text>
-    <text x="760" y="387" fill="#a6afbe" font-size="13">opaque mailbox delivery</text>
+  <g font-family="Arial,sans-serif">
+    <text x="78" y="122" fill="#e9f1ff" font-size="20" font-weight="700">Pairing</text><text x="78" y="148" fill="#a6afbe" font-size="14">explicit trust between homes</text>
+    <text x="808" y="122" fill="#e9f1ff" font-size="20" font-weight="700">Identity</text><text x="808" y="148" fill="#a6afbe" font-size="14">each runtime keeps its rights</text>
+    <text x="68" y="486" fill="#e9f1ff" font-size="20" font-weight="700">Durable receipts</text><text x="68" y="512" fill="#a6afbe" font-size="14">the operation leaves a trail</text>
+    <text x="796" y="486" fill="#e9f1ff" font-size="20" font-weight="700">Optional relay</text><text x="796" y="512" fill="#a6afbe" font-size="14">opaque delivery through a boundary</text>
+    <text x="550" y="72" text-anchor="middle" fill="#e9f1ff" font-size="20" font-weight="700">Direct A2A</text><text x="550" y="96" text-anchor="middle" fill="#a6afbe" font-size="14">the request follows a paired route</text>
+    <text x="550" y="540" text-anchor="middle" fill="#73deb4" font-size="20" font-weight="700">Recovery</text><text x="550" y="564" text-anchor="middle" fill="#a6afbe" font-size="14">same operation, no second task</text>
   </g>
-  <text x="480" y="470" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="14">Independent agents retain their own runtime and permissions.</text>
+  <circle cx="550" cy="310" r="92" fill="url(#core)" stroke="#8ebdff" stroke-opacity=".8" stroke-width="2"/>
+  <circle cx="550" cy="310" r="66" fill="none" stroke="#73deb4" stroke-opacity=".7" stroke-width="1.5" stroke-dasharray="3 12"/>
+  <circle cx="550" cy="310" r="23" fill="#8ebdff" opacity=".85" filter="url(#glow)"/>
+  <text x="550" y="307" text-anchor="middle" fill="#e9f1ff" font-family="Arial,sans-serif" font-size="24" font-weight="700">MYCELIUM</text>
+  <text x="550" y="334" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="14">a living connection layer</text>
 </svg>

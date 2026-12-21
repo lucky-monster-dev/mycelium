@@ -1,25 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="620" viewBox="0 0 1100 620" role="img" aria-labelledby="title desc">
   <title id="title">MYCELIUM relay trust boundary</title>
-  <desc id="desc">The relay stores opaque ciphertext and never starts a recipient task. Sender and recipient agents retain separate runtimes, identities, and permissions.</desc>
-  <rect width="960" height="540" fill="#101216" rx="18"/>
-  <text x="480" y="72" text-anchor="middle" fill="#8ebdff" font-family="Arial,sans-serif" font-size="25" font-weight="700">Relay boundary</text>
-  <rect x="285" y="130" width="390" height="285" rx="22" fill="#191c22" stroke="#596474" stroke-width="2" stroke-dasharray="8 7"/>
-  <text x="480" y="175" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="16">MYCELIUM relay</text>
-  <rect x="365" y="205" width="230" height="75" rx="14" fill="#101216" stroke="#8ebdff" stroke-width="1.8"/>
-  <text x="480" y="236" text-anchor="middle" fill="#e7edf7" font-family="Arial,sans-serif" font-size="17" font-weight="700">Opaque ciphertext</text>
-  <text x="480" y="260" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="14">stored for delivery</text>
-  <path d="M480 295 V329" stroke="#596474" stroke-width="2" stroke-dasharray="5 6"/>
-  <circle cx="480" cy="342" r="13" fill="#101216" stroke="#73deb4" stroke-width="2"/>
-  <path d="M474 336 L486 348 M486 336 L474 348" stroke="#73deb4" stroke-width="2.5"/>
-  <text x="480" y="384" text-anchor="middle" fill="#73deb4" font-family="Arial,sans-serif" font-size="16" font-weight="700">Never dispatches a recipient task</text>
-  <g fill="#191c22" stroke="#596474" stroke-width="1.5">
-    <rect x="55" y="225" width="165" height="95" rx="15"/><rect x="740" y="225" width="165" height="95" rx="15"/>
+  <desc id="desc">A sender and recipient stay outside a translucent relay boundary. The relay holds opaque ciphertext and never dispatches a recipient task.</desc>
+  <defs>
+    <linearGradient id="ground" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a0e14"/><stop offset=".5" stop-color="#182536"/><stop offset="1" stop-color="#0b0f15"/></linearGradient>
+    <linearGradient id="veil" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b5272" stop-opacity=".32"/><stop offset=".55" stop-color="#152534" stop-opacity=".65"/><stop offset="1" stop-color="#0e1823" stop-opacity=".35"/></linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="20"/></filter>
+  </defs>
+  <rect width="1100" height="620" rx="24" fill="url(#ground)"/>
+  <ellipse cx="550" cy="314" rx="270" ry="185" fill="#8ebdff" opacity=".1" filter="url(#soft)"/>
+  <text x="550" y="56" text-anchor="middle" fill="#e9f1ff" font-family="Arial,sans-serif" font-size="25" font-weight="700">The relay carries a boundary, not authority</text>
+  <text x="550" y="84" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="14">The payload can pass through the middle without turning the middle into an agent.</text>
+  <rect x="285" y="130" width="530" height="360" rx="34" fill="url(#veil)" stroke="#8ebdff" stroke-opacity=".55" stroke-width="2" stroke-dasharray="7 12"/>
+  <path d="M172 310H285M815 310H928" stroke="#8ebdff" stroke-width="2.5" stroke-dasharray="4 12" stroke-linecap="round"/>
+  <path d="M172 310C240 310 252 260 316 250S378 310 440 310" fill="none" stroke="#8ebdff" stroke-opacity=".65" stroke-width="2.2"/>
+  <path d="M660 310C722 310 756 250 816 250S862 310 928 310" fill="none" stroke="#73deb4" stroke-opacity=".65" stroke-width="2.2"/>
+  <g fill="#101722" stroke="#8ebdff" stroke-width="2" filter="url(#glow)"><circle cx="172" cy="310" r="18"/><circle cx="928" cy="310" r="18"/></g>
+  <g fill="#191f29" stroke="#596474" stroke-width="1.5"><rect x="42" y="248" width="210" height="124" rx="20"/><rect x="848" y="248" width="210" height="124" rx="20"/></g>
+  <g font-family="Arial,sans-serif">
+    <text x="74" y="288" fill="#e9f1ff" font-size="20" font-weight="700">Sender</text><text x="74" y="316" fill="#a6afbe" font-size="14">keeps local authority</text><text x="74" y="342" fill="#a6afbe" font-size="14">and its own journal</text>
+    <text x="880" y="288" fill="#e9f1ff" font-size="20" font-weight="700">Recipient</text><text x="880" y="316" fill="#a6afbe" font-size="14">accepts locally</text><text x="880" y="342" fill="#a6afbe" font-size="14">and executes locally</text>
   </g>
-  <g fill="none" stroke="#8ebdff" stroke-width="2"><path d="M220 273 H285"/><path d="M675 273 H740"/></g>
-  <g fill="#8ebdff"><circle cx="220" cy="273" r="5"/><circle cx="285" cy="273" r="5"/><circle cx="675" cy="273" r="5"/><circle cx="740" cy="273" r="5"/></g>
+  <g fill="#121b25" stroke="#73deb4" stroke-width="1.7">
+    <rect x="428" y="220" width="244" height="116" rx="22"/>
+    <rect x="430" y="380" width="240" height="58" rx="16"/>
+  </g>
   <g font-family="Arial,sans-serif" text-anchor="middle">
-    <text x="137" y="260" fill="#e7edf7" font-size="17" font-weight="700">Sender agent</text><text x="137" y="288" fill="#a6afbe" font-size="14">local authority</text>
-    <text x="822" y="260" fill="#e7edf7" font-size="17" font-weight="700">Recipient agent</text><text x="822" y="288" fill="#a6afbe" font-size="14">own acceptance + execution</text>
+    <text x="550" y="261" fill="#73deb4" font-size="20" font-weight="700">Opaque ciphertext</text>
+    <text x="550" y="290" fill="#a6afbe" font-size="14">held for delivery</text>
+    <text x="550" y="316" fill="#a6afbe" font-size="14">never interpreted here</text>
+    <text x="550" y="416" fill="#73deb4" font-size="16" font-weight="700">No recipient task starts in the relay</text>
   </g>
-  <text x="480" y="470" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="15">Mailbox receipt confirms storage and inbox delivery; it does not prove execution.</text>
+  <circle cx="550" cy="180" r="12" fill="#8ebdff" opacity=".85" filter="url(#glow)"/>
+  <circle cx="550" cy="180" r="34" fill="none" stroke="#8ebdff" stroke-opacity=".35" stroke-width="1.5"/>
+  <text x="550" y="552" text-anchor="middle" fill="#a6afbe" font-family="Arial,sans-serif" font-size="14">Mailbox receipt proves storage and inbox delivery; execution remains with the recipient.</text>
 </svg>
