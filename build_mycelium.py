@@ -6,10 +6,10 @@ import zipfile
 
 
 MODULES = ('mycelium', 'mycelium_credentials', 'mycelium_enrollment', 'mycelium_pairing',
-           'mycelium_store', 'mycelium_outbox', 'mycelium_node', 'mycelium_harness', 'mycelium_backends', 'mycelium_hermes',
+           'mycelium_store', 'mycelium_outbox', 'mycelium_node', 'mycelium_harness', 'mycelium_setup', 'mycelium_backends',
            'mycelium_protocol', 'mycelium_transport', 'mycelium_pull',
            'mycelium_pull_client', 'mycelium_chat', 'mycelium_group_cli',
-           'mycelium_hermes_mcp', 'mycelium_room', 'mycelium_boot', 'mycelium_minimax',
+           'mycelium_hermes', 'mycelium_hermes_mcp', 'mycelium_room', 'mycelium_boot', 'mycelium_minimax',
            'mycelium_s3e_clock', 'mycelium_s3e_route', 'mycelium_s3e_receiver',
            'mycelium_mailbox', 'mycelium_mailbox_inbox', 'mycelium_mailbox_worker',
            'mycelium_mailbox_v2', 'mycelium_mailbox_sender', 'mycelium_mailbox_cli')

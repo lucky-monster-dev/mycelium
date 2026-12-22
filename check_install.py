@@ -21,6 +21,7 @@ MODULES = (
     "mycelium_store",
     "mycelium_outbox",
     "mycelium_node", "mycelium_harness", "mycelium_backends",
+    "mycelium_setup",
     "mycelium_hermes",
     "mycelium_protocol",
     "mycelium_transport",

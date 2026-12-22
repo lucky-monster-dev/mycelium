@@ -504,6 +504,13 @@ def main(argv=None):
     harness_install.add_argument('profile')
     harness_inventory = harness_sub.add_parser('inventory', help='Stat-only matrix for all profiles')
     harness_inventory.add_argument('--root', type=Path)
+    harness_handoff = harness_sub.add_parser('handoff', help='Create an agent-led setup handoff without changing vendor state')
+    harness_handoff.add_argument('profile', nargs='?', help='Profile to cover; omit for the complete registry')
+    harness_handoff.add_argument('--root', type=Path,
+                                 help='Synthetic HOME used for stat-only config-path checks')
+    harness_handoff.add_argument('--format', choices=('json', 'markdown'), default='json')
+    harness_report = harness_sub.add_parser('report', help='Validate and persist an agent setup report')
+    harness_report.add_argument('file', type=Path)
     import mycelium_chat
     import mycelium_group_cli
     import mycelium_hermes_mcp
@@ -514,6 +521,7 @@ def main(argv=None):
     mycelium_mailbox_cli.register(sub)
     args = parser.parse_args(argv)
     if args.cmd == 'harness':
+        import mycelium_setup
         if args.harness_cmd == 'list':
             return mycelium_harness.list_profiles()
         if args.harness_cmd == 'inventory':
@@ -523,6 +531,18 @@ def main(argv=None):
                                                   ttl=args.ttl, synthetic=args.synthetic)
         if args.harness_cmd == 'install':
             return mycelium_harness.install_descriptor(args.profile, args.home)
+        if args.harness_cmd == 'handoff':
+            payload, path = mycelium_setup.create_handoff(
+                args.profile,
+                root=args.root,
+                state_root=args.home,
+            )
+            if args.format == 'markdown':
+                return mycelium_setup.render_markdown(payload)
+            return dict(payload, storage_path=str(path))
+        if args.harness_cmd == 'report':
+            report = json.loads(args.file.read_text(encoding='utf-8'))
+            return mycelium_setup.persist_report(report, state_root=args.home)
         try:
             return mycelium_harness.doctor_profile(
                 args.profile,
@@ -585,6 +605,8 @@ if __name__ == '__main__':
         if value is not None:
             if isinstance(value, mycelium_harness.HarnessResult):
                 print(mycelium_harness.dumps(value))
+            elif isinstance(value, str):
+                print(value)
             else:
                 print(json.dumps(value, ensure_ascii=False))
             sys.exit(_result_exit_code(value))

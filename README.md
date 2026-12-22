@@ -300,6 +300,32 @@ dedicated loopback consult endpoint. It runs with your OS permissions.
 ACP is an experimental Python adapter for a caller-supplied transport.
 Neither adapter provides full remote observation or cancellation.
 
+### Send to Your Agent setup
+
+Use the handoff when you want an installed agent to adapt MYCELIUM to the harness
+that is already on the machine:
+
+```powershell
+python -B MYCELIUM.pyz --home .mycelium harness handoff hermes --format markdown
+```
+
+Copy the Markdown into Codex, Hermes, or another capable agent. The agent must
+discover the actual harness and version, inspect configuration scope without
+reading secret values, choose an adapter from observed evidence, show the exact
+plan, wait for approval, apply the smallest scoped change, run doctor and return
+`verified`, `partial` or `blocked`.
+
+MYCELIUM core does not edit vendor configuration, start vendor processes or make
+network calls. `verified` requires a passing `live` evidence check. `partial` and
+`blocked` reports must contain a bounded remediation with cause, scope, risk,
+rollback and verification. Handoffs and reports are immutable and stored in the
+MYCELIUM home; synthetic and package checks never replace live harness acceptance.
+
+```powershell
+python -B MYCELIUM.pyz --home .mycelium harness handoff hermes --format json
+python -B MYCELIUM.pyz --home .mycelium harness report report.json
+```
+
 ## License
 
 Copyright 2026 VibeForge. Licensed under the Apache License, Version 2.0.

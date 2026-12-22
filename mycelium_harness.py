@@ -336,6 +336,12 @@ def doctor_profile(
                                     for cmd in profile['launch']['commands']
                                     if (resolved := shutil.which(cmd))],
                   product_verified=False)
+    try:
+        from mycelium_setup import metadata
+        result.update(metadata(evidence_root, profile_id))
+    except (ImportError, OSError, ValueError):
+        # A malformed or unavailable agent report never changes stat-only doctor.
+        result.update(agent_handoffs=[], agent_reports=[], agent_report_status=None)
     return HarnessResult(result)
 
 
